@@ -1,0 +1,78 @@
+{% load formato %}
+<div id="trabajo" class="trabajo" hx-target="#trabajo" hx-swap="outerHTML"
+  {% if actual.en_proceso %}hx-get="?doc={{ actual.pk }}" hx-trigger="every 1s"{% endif %}>
+
+  <nav id="documentos" class="documentos" aria-label="Documentos"
+    {% if en_proceso and not actual.en_proceso %}hx-get="?doc={{ actual.pk }}" hx-trigger="every 1s" hx-select="#documentos" hx-target="this"{% endif %}>
+    <ul role="list">
+      {% for d in documentos %}
+        <li>
+          <a id="doc-{{ d.pk }}" href="?doc={{ d.pk }}" hx-get="?doc={{ d.pk }}" hx-target="#trabajo" hx-select="unset" hx-push-url="true"
+            data-estado="{{ d.estado }}" {% if d == actual %}aria-current="true"{% endif %}>
+            <span class="doc-tipo">{% if d.estado == "listo" %}{{ d.nombre_tipo }}{% else %}{{ d.nombre }}{% endif %}</span>
+            <span class="doc-estado">{% if d.estado == "listo" %}{{ d.paginas }} página{{ d.paginas|pluralize }}{% else %}{{ d.get_estado_display }}{% if d.en_proceso %}…{% endif %}{% endif %}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  <section class="datos" aria-labelledby="titulo-datos">
+    <h2 id="titulo-datos">{% if actual.estado == "listo" %}{{ actual.nombre_tipo }}{% else %}{{ actual.nombre }}{% endif %}</h2>
+    {% if actual.estado == "listo" %}
+      {% if filas %}
+        <p class="resumen">
+          {% if por_revisar %}{{ por_revisar }} dato{{ por_revisar|pluralize }} por revisar.
+          {% elif sin_encontrar %}{{ sin_encontrar }} dato{{ sin_encontrar|pluralize }} sin encontrar.
+          {% else %}Cada dato se comprobó contra el texto del documento.{% endif %}
+        </p>
+        <ul class="filas" role="list">
+          {% for f in filas %}
+            <li>
+              {% if f.dato %}
+                <a id="dato-{{ f.dato.pk }}" class="fila" href="?doc={{ actual.pk }}&amp;dato={{ f.dato.pk }}"
+                  hx-get="?doc={{ actual.pk }}&amp;dato={{ f.dato.pk }}" hx-push-url="true" data-ver-pagina
+                  {% if f.dato == dato %}aria-current="true"{% endif %}>
+                  <span class="etiqueta">{{ f.campo.nombre }}</span>
+                  <span class="valor"><mark>{{ f.dato.valor|como:f.campo.formato }}</mark></span>
+                  <span class="origen">Página {{ f.dato.pagina }}</span>
+                  {% if not f.dato.comprobado %}<span class="revisar">Por revisar. {{ f.dato.motivo }}</span>{% endif %}
+                </a>
+              {% else %}
+                <p class="fila"><span class="etiqueta">{{ f.campo.nombre }}</span> <span class="valor tenue">No aparece en el documento</span></p>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>Este documento no corresponde a ningún tipo de «{{ expediente.tipo }}», así que no se sacaron datos.</p>
+      {% endif %}
+      <p class="tenue pie">{{ actual.nombre }}, {% if actual.motor == "simulado" %}leído sin IA en modo de ejemplo{% else %}leído con <span translate="no">{{ actual.motor }}</span>{% endif %}</p>
+    {% elif actual.estado == "error" %}
+      <p class="aviso" role="alert">{{ actual.error }}</p>
+    {% else %}
+      <p class="leyendo" role="status">{{ actual.get_estado_display }}…</p>
+    {% endif %}
+    {% if actual.se_puede_reintentar %}
+      <form method="post" action="{% url 'reintentar' actual.pk %}">{% csrf_token %}<button class="boton secundario">Volver a intentar</button></form>
+    {% endif %}
+  </section>
+
+  {% if hoja %}
+    <section id="visor" class="visor" aria-label="Página {{ pagina }} de {{ actual.paginas }}">
+      <div class="hoja">
+        <img src="{% url 'pagina' actual.pk pagina %}" width="{{ hoja.ancho }}" height="{{ hoja.alto }}"
+          alt="Página {{ pagina }} de {{ actual.nombre }}{% if dato %}. Resaltado: {{ dato.texto_origen }}{% endif %}">
+        {% for c in hoja.cajas %}<i class="marca-texto" style="left:{{ c.x|safe }}%;top:{{ c.y|safe }}%;width:{{ c.ancho|safe }}%;height:{{ c.alto|safe }}%"></i>{% endfor %}
+      </div>
+      {% if actual.paginas > 1 %}
+        <ol class="paginas" role="list" aria-label="Páginas">
+          {% for n in actual.numeros %}
+            <li><a id="pagina-{{ n }}" href="?doc={{ actual.pk }}&amp;pagina={{ n }}" hx-get="?doc={{ actual.pk }}&amp;pagina={{ n }}" hx-push-url="true"
+              aria-label="Página {{ n }}" {% if n == pagina %}aria-current="page"{% endif %}>{{ n }}</a></li>
+          {% endfor %}
+        </ol>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>

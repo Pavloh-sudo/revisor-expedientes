@@ -1,0 +1,28 @@
+{% load static %}<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e8edf2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131c29" media="(prefers-color-scheme: dark)">
+  <title>{% block titulo %}Expedientes{% endblock %} | Revisor de expedientes</title>
+  <link rel="icon" href="{% static 'icono.svg' %}" type="image/svg+xml">
+  <link rel="preload" href="{% static 'vendor/atkinson-next.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'app.css' %}">
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'app.js' %}" defer></script>
+</head>
+<body>
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+  <header class="barra">
+    <a class="marca" href="{% url 'lista' %}">Revisor de expedientes</a>
+    <p class="motor">
+      {% if motor_ia == "simulado" %}Modo de ejemplo, sin IA{% else %}Lee con <span translate="no">{{ motor_ia }}</span>{% endif %}
+    </p>
+  </header>
+  <main id="contenido" tabindex="-1">
+    {% for m in messages %}<p class="aviso" role="alert">{{ m }}</p>{% endfor %}
+    {% block contenido %}{% endblock %}
+  </main>
+</body>
+</html>

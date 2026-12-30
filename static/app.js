@@ -1,0 +1,27 @@
+// Muestra los archivos elegidos y lleva a la página citada en pantallas angostas.
+document.addEventListener("change", (e) => {
+  if (e.target.type !== "file") return;
+  const nombres = [...e.target.files].map((f) => f.name);
+  const texto = e.target.closest(".soltar").querySelector("[data-elegidos]");
+  if (nombres.length) texto.textContent = `${nombres.length} PDF: ${nombres.join(", ")}`;
+});
+
+// En pantallas angostas los documentos van en una fila: deja a la vista el elegido.
+function mostrarElegido() {
+  const elegido = document.querySelector("#documentos [aria-current]");
+  const fila = elegido?.closest("ul");
+  if (fila) fila.scrollLeft = elegido.offsetLeft - (fila.clientWidth - elegido.offsetWidth) / 2;
+}
+mostrarElegido();
+
+let irAPagina = false;
+document.addEventListener("click", (e) => {
+  irAPagina = Boolean(e.target.closest("[data-ver-pagina]"));
+});
+document.addEventListener("htmx:afterSettle", () => {
+  mostrarElegido();
+  if (irAPagina && matchMedia("(max-width: 60rem)").matches) {
+    document.getElementById("visor")?.scrollIntoView({ block: "start" });
+  }
+  irAPagina = false;
+});

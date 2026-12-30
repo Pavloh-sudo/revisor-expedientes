@@ -1,0 +1,10 @@
+<ul class="ejemplos" role="list">
+  {% for e in ejemplos %}
+    <li>
+      <form method="post" action="{% url 'crear_ejemplo' e.clave %}">
+        {% csrf_token %}
+        <button class="ejemplo"><strong>{{ e.nombre }}</strong> <span>{{ e.descripcion }}</span></button>
+      </form>
+    </li>
+  {% endfor %}
+</ul>

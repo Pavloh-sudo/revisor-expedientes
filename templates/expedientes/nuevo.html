@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Nuevo expediente{% endblock %}
+{% block contenido %}
+<h1>Nuevo expediente</h1>
+<div class="dos">
+  <form class="formulario" method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    <div class="campo">
+      <label for="id_nombre">{{ form.nombre.label }}</label>
+      {{ form.nombre }}
+      {% for e in form.nombre.errors %}<p class="falla" id="id_nombre_error">{{ e }}</p>{% endfor %}
+    </div>
+    <div class="campo">
+      <label for="id_tipo">{{ form.tipo.label }}</label>
+      {{ form.tipo }}
+      {% for e in form.tipo.errors %}<p class="falla">{{ e }}</p>{% endfor %}
+    </div>
+    <div class="campo">
+      <label for="id_archivos">{{ form.archivos.label }}</label>
+      {% include "expedientes/_soltar.html" with campo=form.archivos %}
+      {% for e in form.archivos.errors %}<p class="falla" id="id_archivos_error">{{ e }}</p>{% endfor %}
+    </div>
+    <button class="boton">Subir y leer</button>
+  </form>
+  <aside>
+    <h2>¿No tienes documentos a la mano?</h2>
+    <p>Usa un expediente inventado.</p>
+    {% include "expedientes/_ejemplos.html" %}
+  </aside>
+</div>
+{% endblock %}

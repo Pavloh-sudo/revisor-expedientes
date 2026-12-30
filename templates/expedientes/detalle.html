@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}{{ expediente.nombre }}{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>{{ expediente.nombre }}</h1>
+    <p class="tenue">{{ expediente.tipo }}</p>
+  </div>
+  <details class="agregar">
+    <summary class="boton secundario">Agregar documentos</summary>
+    <form method="post" enctype="multipart/form-data" action="{% url 'agregar' expediente.pk %}">
+      {% csrf_token %}
+      <label class="oculto" for="agregar_archivos">Documentos en PDF</label>
+      <div class="soltar">
+        <input id="agregar_archivos" type="file" name="archivos" accept="application/pdf,.pdf" multiple required>
+        <p data-elegidos aria-live="polite">Arrastra aquí los PDF o haz clic para elegirlos.</p>
+      </div>
+      <button class="boton">Subir y leer</button>
+    </form>
+  </details>
+</div>
+{% include "expedientes/_trabajo.html" %}
+{% endblock %}

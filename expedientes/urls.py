@@ -1,0 +1,13 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("", views.lista, name="lista"),
+    path("expedientes/nuevo/", views.nuevo, name="nuevo"),
+    path("expedientes/ejemplo/<slug:clave>/", views.crear_ejemplo, name="crear_ejemplo"),
+    path("expedientes/<int:pk>/", views.detalle, name="expediente"),
+    path("expedientes/<int:pk>/agregar/", views.agregar, name="agregar"),
+    path("documentos/<int:pk>/paginas/<int:numero>.png", views.pagina_png, name="pagina"),
+    path("documentos/<int:pk>/reintentar/", views.reintentar, name="reintentar"),
+]
