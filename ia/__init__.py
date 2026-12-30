@@ -1,8 +1,18 @@
 from django.conf import settings
 
-from .base import ErrorIA, ErrorTemporal, Lectura, Motor, Respuesta
+from .base import ErrorIA, ErrorTemporal, Lectura, Llamada, Motor, Respuesta, Turno, Vectores
 
-__all__ = ["ErrorIA", "ErrorTemporal", "Lectura", "Motor", "Respuesta", "obtener_motor"]
+__all__ = [
+    "ErrorIA",
+    "ErrorTemporal",
+    "Lectura",
+    "Llamada",
+    "Motor",
+    "Respuesta",
+    "Turno",
+    "Vectores",
+    "obtener_motor",
+]
 
 
 def obtener_motor() -> Motor:
@@ -10,7 +20,9 @@ def obtener_motor() -> Motor:
     if settings.GEMINI_API_KEY:
         from .gemini import MotorGemini
 
-        return MotorGemini(settings.GEMINI_API_KEY, settings.GEMINI_MODEL)
+        return MotorGemini(
+            settings.GEMINI_API_KEY, settings.GEMINI_MODEL, settings.GEMINI_MODEL_VECTORES
+        )
     from .simulado import MotorSimulado
 
     return MotorSimulado()

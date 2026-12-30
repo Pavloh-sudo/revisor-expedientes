@@ -1,11 +1,13 @@
 """Motor sin IA. Solo entiende los documentos de `ejemplos/`: sirve para la demo y las pruebas."""
 
+import hashlib
+import json
+import math
 import re
-from decimal import Decimal
 
-from expedientes.comprobacion import fechas, importes
+from expedientes.comprobacion import fechas, importes, sin_acentos
 
-from .base import CampoLeido, Lectura, Respuesta
+from .base import DIMENSIONES, CampoLeido, Lectura, Llamada, Respuesta, Turno, Vectores
 
 _EMPRESA = r"([^\n]+?C\.V\.)"
 _IMPORTES = {
@@ -65,7 +67,7 @@ TITULOS = {
 
 
 class MotorSimulado:
-    modelo = "simulado"
+    modelo = modelo_vectores = "simulado"
 
     def leer(self, paginas, definicion):
         lineas = {linea.strip() for linea in paginas[0].splitlines()[:6]}
@@ -87,7 +89,7 @@ class MotorSimulado:
                         )
                     )
                     break
-        return Respuesta(Lectura(tipo=tipo, campos=campos), costo_estimado=Decimal(0))
+        return Respuesta(Lectura(tipo=tipo, campos=campos))
 
     @staticmethod
     def _valor(formato, texto):
@@ -96,3 +98,43 @@ class MotorSimulado:
         if formato == "fecha":
             return next((f.isoformat() for f in fechas(texto)), texto)
         return " ".join(texto.split())
+
+    def vectorizar_paginas(self, paginas):
+        return Vectores([_vector(f"{titulo} {texto}") for titulo, texto in paginas])
+
+    def vectorizar_consulta(self, texto):
+        return Vectores([_vector(texto)])
+
+    def conversar(self, instrucciones, historial, herramientas):
+        """Busca una vez y contesta con el renglón que más palabras comparte con la pregunta."""
+        pregunta = json.loads(historial[0]["texto"])["pregunta"]
+        resultados = [e for e in historial if e["tipo"] == "resultado"]
+        if not resultados:
+            revisar = re.search(r"falta|coincid|observaci|problema|error", sin_acentos(pregunta))
+            if revisar:
+                return Turno([Llamada("1", "listar_observaciones", {})])
+            return Turno([Llamada("1", "buscar_en_documentos", {"texto": pregunta})])
+        buscadas, mejor = _raices(pregunta), (1, None)
+        for hallado in json.loads(resultados[0]["contenido"]):
+            for renglon in re.split(r"\n|(?<=\.) ", hallado["texto"]):
+                puntos = len(buscadas & _raices(renglon))
+                if puntos > mejor[0] or resultados[0]["llamada"].nombre == "listar_observaciones":
+                    cita = {"fuente": hallado["fuente"], "texto": renglon.strip()}
+                    mejor = (puntos, {"texto": renglon.strip(), "citas": [cita]})
+        frases = [mejor[1]] if mejor[1] and len(resultados) == 1 else []
+        return Turno([Llamada("2", "responder", {"frases": frases})])
+
+
+def _raices(texto):
+    """Primeras letras de cada palabra larga: «termina» y «terminación» cuentan igual."""
+    return {p[:5] for p in re.findall(r"\w{4,}", sin_acentos(texto))}
+
+
+def _vector(texto):
+    """Cuenta raíces en casillas fijas. No entiende significado, pero ordena por parecido."""
+    vector = [0.0] * DIMENSIONES
+    for raiz in _raices(texto) or {""}:
+        casilla = int.from_bytes(hashlib.sha256(raiz.encode()).digest()[:4]) % DIMENSIONES
+        vector[casilla] += 1.0
+    largo = math.sqrt(sum(v * v for v in vector))
+    return [v / largo for v in vector]

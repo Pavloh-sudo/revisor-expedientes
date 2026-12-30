@@ -11,7 +11,7 @@ from ia.gemini import MotorGemini
 
 
 def motor(respuesta):
-    m = MotorGemini("llave-de-prueba", "gemini-3.5-flash-lite")
+    m = MotorGemini("llave-de-prueba", "gemini-3.5-flash-lite", "gemini-embedding-2")
     pedidos = []
 
     def create(**kw):

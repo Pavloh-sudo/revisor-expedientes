@@ -2,9 +2,14 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVector, SearchVectorField
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
+from pgvector.django import VectorField
+
+from ia.base import DIMENSIONES
 
 
 class TipoExpediente(models.Model):
@@ -142,17 +147,27 @@ class Documento(models.Model):
 
 
 class Fragmento(models.Model):
-    """Texto de una página. En la fase 3 se le agrega su vector."""
+    """Texto de una página, con lo necesario para buscarla por palabras y por significado."""
 
     documento = models.ForeignKey(Documento, on_delete=models.CASCADE, related_name="fragmentos")
     pagina = models.PositiveSmallIntegerField()
     texto = models.TextField()
+    simple = models.TextField(blank=True, default="", editable=False)  # sin acentos
+    palabras = models.GeneratedField(
+        expression=SearchVector("simple", config="spanish"),
+        output_field=SearchVectorField(),
+        db_persist=True,
+    )
+    vector = VectorField(dimensions=DIMENSIONES, null=True, blank=True)
+    # Vectores de modelos distintos no se pueden comparar.
+    modelo_vector = models.CharField(max_length=60, blank=True, default="")
 
     class Meta:
         ordering = ["pagina"]
         constraints = [
             models.UniqueConstraint(fields=["documento", "pagina"], name="fragmento_pagina_unica")
         ]
+        indexes = [GinIndex(fields=["palabras"], name="fragmento_palabras")]
 
 
 class DatoExtraido(models.Model):
@@ -255,9 +270,40 @@ class Decision(models.Model):
         ordering = ["pk"]
 
 
+class Pregunta(models.Model):
+    """Una pregunta y su respuesta. Sin expediente, se pregunta sobre todos."""
+
+    class Estado(models.TextChoices):
+        PENSANDO = "pensando", "Buscando"
+        LISTA = "lista", "Lista"
+        ERROR = "error", "No se pudo responder"
+
+    expediente = models.ForeignKey(
+        Expediente, on_delete=models.CASCADE, null=True, blank=True, related_name="preguntas"
+    )
+    texto = models.CharField(max_length=500)
+    estado = models.CharField(max_length=10, choices=Estado, default=Estado.PENSANDO)
+    # [{"accion": texto, "paginas": [[documento, página]]}]: lo que hizo el agente
+    pasos = models.JSONField(default=list)
+    # [{"texto": frase, "citas": [{"tipo", ...}]}]. Vacía: no se encontró sustento.
+    frases = models.JSONField(default=list)
+    error = models.CharField(max_length=300, blank=True, default="")
+    creada = models.DateTimeField(auto_now_add=True)
+    actualizada = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self):
+        return self.texto
+
+
 class LlamadaIA(models.Model):
     documento = models.ForeignKey(
         Documento, on_delete=models.SET_NULL, null=True, blank=True, related_name="llamadas"
+    )
+    pregunta = models.ForeignKey(
+        Pregunta, on_delete=models.SET_NULL, null=True, blank=True, related_name="llamadas"
     )
     motivo = models.CharField(max_length=40)
     modelo = models.CharField(max_length=60)

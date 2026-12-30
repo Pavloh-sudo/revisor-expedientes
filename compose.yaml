@@ -35,6 +35,12 @@ services:
     depends_on:
       web: { condition: service_healthy }
 
+  preguntas:
+    <<: *app
+    command: celery -A config worker -l info --concurrency 1 --queues preguntas
+    depends_on:
+      web: { condition: service_healthy }
+
   db:
     image: pgvector/pgvector:pg18
     environment:

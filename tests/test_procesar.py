@@ -20,7 +20,12 @@ class MotorFalso:
     def leer(self, *_):
         if isinstance(self.respuesta, Exception):
             raise self.respuesta
-        return Respuesta(Lectura(**self.respuesta), 100, 20, Decimal("0.00008"))
+        return Respuesta(
+            Lectura(**self.respuesta),
+            tokens_entrada=100,
+            tokens_salida=20,
+            costo_estimado=Decimal("0.00008"),
+        )
 
 
 @pytest.fixture

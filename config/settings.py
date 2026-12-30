@@ -15,6 +15,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.humanize",
     "django.contrib.messages",
+    "django.contrib.postgres",
     "django.contrib.sessions",
     "django.contrib.staticfiles",
     "django_htmx",
@@ -75,6 +76,8 @@ CELERY_TASK_IGNORE_RESULT = True
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_TIME_LIMIT = 180
+# Las preguntas tienen su propio trabajador: leer muchos PDF no las hace esperar.
+CELERY_TASK_ROUTES = {"expedientes.tasks.responder_pregunta": {"queue": "preguntas"}}
 
 # Límites de carga
 MAX_MB_POR_PDF = 10
@@ -84,6 +87,7 @@ MAX_PDF_POR_ENVIO = 20
 # IA: sin llave se usa el motor simulado
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+GEMINI_MODEL_VECTORES = os.environ.get("GEMINI_MODEL_VECTORES") or "gemini-embedding-2"
 
 LOGGING = {
     "version": 1,

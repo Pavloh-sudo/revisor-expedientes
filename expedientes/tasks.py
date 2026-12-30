@@ -1,5 +1,4 @@
 import logging
-import time
 
 from celery import shared_task
 from django.conf import settings
@@ -8,9 +7,11 @@ from django.db import DatabaseError, transaction
 
 from ia import ErrorIA, ErrorTemporal, obtener_motor
 
-from .comprobacion import comprobar, copiar_del_documento
+from .busqueda import indexar
+from .comprobacion import comprobar, copiar_del_documento, sin_acentos
 from .lectura import PdfNoLegible, leer_paginas
-from .models import DatoExtraido, Documento, Fragmento, LlamadaIA
+from .models import DatoExtraido, Documento, Fragmento
+from .registro import registrar
 from .revision import revisar
 
 log = logging.getLogger(__name__)
@@ -58,20 +59,9 @@ def _procesar(tarea, documento):
 
 def _consultar(documento, paginas):
     motor = obtener_motor()
-    llamada = LlamadaIA(documento=documento, motivo="extraer", modelo=motor.modelo)
-    inicio = time.monotonic()
-    try:
-        respuesta = motor.leer(paginas, documento.expediente.tipo.definicion)
-        llamada.tokens_entrada = respuesta.tokens_entrada
-        llamada.tokens_salida = respuesta.tokens_salida
-        llamada.costo_estimado = respuesta.costo_estimado
-        return respuesta.lectura, motor
-    except Exception as e:
-        llamada.error = f"{type(e).__name__}: {e}"[:300]
-        raise
-    finally:
-        llamada.duracion_ms = int((time.monotonic() - inicio) * 1000)
-        llamada.save()
+    with registrar("extraer", motor.modelo, documento=documento) as anotar:
+        respuesta = anotar(motor.leer(paginas, documento.expediente.tipo.definicion))
+    return respuesta.lectura, motor
 
 
 @transaction.atomic
@@ -79,7 +69,8 @@ def _guardar(documento, paginas, lectura, motor):
     documento.fragmentos.all().delete()
     documento.datos.all().delete()
     Fragmento.objects.bulk_create(
-        Fragmento(documento=documento, pagina=n, texto=t) for n, t in enumerate(paginas, 1)
+        Fragmento(documento=documento, pagina=n, texto=t, simple=sin_acentos(t))
+        for n, t in enumerate(paginas, 1)
     )
 
     definicion = documento.expediente.tipo.documento(lectura.tipo)
@@ -118,3 +109,20 @@ def _guardar(documento, paginas, lectura, motor):
     documento.estado = Documento.Estado.LISTO
     documento.error = ""
     documento.save()
+    transaction.on_commit(lambda: indexar_documento.delay(documento.pk))
+
+
+@shared_task(bind=True, max_retries=len(ESPERAS))
+def indexar_documento(self, documento_id):
+    """Aparte de la lectura: si falla, el documento sirve y se encuentra por palabras."""
+    documento = Documento.objects.select_related("expediente__tipo").filter(pk=documento_id).first()
+    if not documento:
+        return
+    try:
+        indexar(documento)
+    except ErrorTemporal as e:
+        if self.request.retries < self.max_retries:
+            raise self.retry(exc=e, countdown=ESPERAS[self.request.retries]) from e
+        log.warning("documento %s: sin vectores por ahora", documento_id)
+    except ErrorIA as e:
+        log.warning("documento %s: sin vectores (%s)", documento_id, e)
