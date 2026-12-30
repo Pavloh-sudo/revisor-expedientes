@@ -114,15 +114,24 @@ class MotorSimulado:
             if revisar:
                 return Turno([Llamada("1", "listar_observaciones", {})])
             return Turno([Llamada("1", "buscar_en_documentos", {"texto": pregunta})])
-        buscadas, mejor = _raices(pregunta), (1, None)
-        for hallado in json.loads(resultados[0]["contenido"]):
-            for renglon in re.split(r"\n|(?<=\.) ", hallado["texto"]):
-                puntos = len(buscadas & _raices(renglon))
-                if puntos > mejor[0] or resultados[0]["llamada"].nombre == "listar_observaciones":
-                    cita = {"fuente": hallado["fuente"], "texto": renglon.strip()}
-                    mejor = (puntos, {"texto": renglon.strip(), "citas": [cita]})
-        frases = [mejor[1]] if mejor[1] and len(resultados) == 1 else []
+        ultimo = resultados[-1]
+        hallados = [] if ultimo["error"] else json.loads(ultimo["contenido"])["resultados"]
+        if ultimo["llamada"].nombre == "listar_observaciones":
+            elegidos = [h for h in hallados if "estado" in h][:3] or hallados[:1]
+            frases = [_frase(h["fuente"], h["texto"].replace("\n", "; ")) for h in elegidos]
+        else:
+            renglones = [
+                (len(_raices(pregunta) & _raices(r)), h["fuente"], r.strip())
+                for h in hallados
+                for r in re.split(r"\n|(?<=\.) ", h["texto"])
+            ]
+            puntos, fuente, renglon = max(renglones, key=lambda r: r[0], default=(0, "", ""))
+            frases = [_frase(fuente, renglon)] if puntos > 1 else []
         return Turno([Llamada("2", "responder", {"frases": frases})])
+
+
+def _frase(fuente, texto):
+    return {"texto": texto, "citas": [{"fuente": fuente, "texto": texto}]}
 
 
 def _raices(texto):

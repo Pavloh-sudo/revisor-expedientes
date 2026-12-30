@@ -7,10 +7,11 @@ from django.db import DatabaseError, transaction
 
 from ia import ErrorIA, ErrorTemporal, obtener_motor
 
+from .agente import responder
 from .busqueda import indexar
 from .comprobacion import comprobar, copiar_del_documento, sin_acentos
 from .lectura import PdfNoLegible, leer_paginas
-from .models import DatoExtraido, Documento, Fragmento
+from .models import DatoExtraido, Documento, Fragmento, Pregunta
 from .registro import registrar
 from .revision import revisar
 
@@ -126,3 +127,39 @@ def indexar_documento(self, documento_id):
         log.warning("documento %s: sin vectores por ahora", documento_id)
     except ErrorIA as e:
         log.warning("documento %s: sin vectores (%s)", documento_id, e)
+
+
+ESPERAS_PREGUNTA = [4, 12, 25]  # hay alguien esperando
+
+
+@shared_task(bind=True, max_retries=len(ESPERAS_PREGUNTA))
+def responder_pregunta(self, pregunta_id):
+    preguntas = Pregunta.objects.select_related("expediente__tipo").filter(pk=pregunta_id)
+    pregunta = preguntas.first()
+    if not pregunta or pregunta.estado != Pregunta.Estado.PENSANDO:
+        return
+    pregunta.pasos = []
+    try:
+        pregunta.frases = responder(pregunta)
+        pregunta.estado = Pregunta.Estado.LISTA
+    except ErrorTemporal as e:
+        if self.request.retries < self.max_retries:
+            aviso = {
+                "accion": "El servicio de IA está ocupado. Se intenta otra vez.",
+                "paginas": [],
+            }
+            preguntas.update(pasos=[aviso])
+            raise self.retry(exc=e, countdown=ESPERAS_PREGUNTA[self.request.retries]) from e
+        pregunta.error = "El servicio de IA no respondió. Intenta en un minuto."
+    except ErrorIA as e:
+        pregunta.error = str(e)
+    except Exception:
+        if not preguntas.exists():
+            return  # borraron la conversación mientras respondía
+        log.exception("pregunta %s", pregunta_id)
+        pregunta.error = "Ocurrió un error inesperado al responder."
+    if pregunta.error:
+        pregunta.estado = Pregunta.Estado.ERROR
+    preguntas.update(
+        estado=pregunta.estado, frases=pregunta.frases, error=pregunta.error, pasos=pregunta.pasos
+    )
