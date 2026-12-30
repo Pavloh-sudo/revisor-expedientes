@@ -1,0 +1,13 @@
+<section class="mesa" aria-label="Páginas donde se busca" {% if pensando %}data-pensando{% endif %}>
+  <ol role="list">
+    {% for h in hojas %}
+      <li style="--n:{{ forloop.counter0 }}" {% if h.ahora %}data-ahora{% elif h.vista %}data-vista{% endif %}>
+        <a class="papel" style="view-transition-name: hoja-{{ h.documento.pk }}-{{ h.pagina }}" href="{{ h.documento.expediente.get_absolute_url }}?doc={{ h.documento.pk }}&amp;pagina={{ h.pagina }}"
+          aria-label="{{ h.documento.nombre_tipo }}, página {{ h.pagina }}{% if not expediente %}, {{ h.documento.expediente.nombre }}{% endif %}{% if h.vista %}. Consultada{% endif %}">
+          <img src="{% url 'pagina' h.documento.pk h.pagina %}?chica" alt="" width="306" height="396">
+        </a>
+      </li>
+    {% endfor %}
+  </ol>
+  {% if hojas %}<p class="tenue">{% if pensando %}Las páginas iluminadas son las que está consultando.{% elif ultima.pasos %}Las páginas marcadas son las que consultó.{% else %}Aquí se busca. Al responder, la página citada pasa al frente.{% endif %}</p>{% endif %}
+</section>

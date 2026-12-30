@@ -1,0 +1,63 @@
+{% load formato %}
+<div id="trabajo" class="trabajo charla" hx-target="#trabajo" hx-swap="outerHTML transition:true">
+  {% if pensando %}<i hidden hx-get="{{ direccion }}?vista={{ version }}" hx-trigger="every 700ms" hx-swap="outerHTML"></i>{% endif %}
+  <div class="conversacion">
+    {% if not preguntas %}
+      <section class="empezar" aria-labelledby="que-preguntar">
+        <h2 id="que-preguntar">Pregunta con tus palabras</h2>
+        <p>Cada respuesta dice de qué página salió, para que la compruebes. Si algo no está en los documentos, también te lo dice.</p>
+        <form method="post" action="{{ direccion }}" hx-post="{{ direccion }}">
+          {% csrf_token %}
+          <ul class="ejemplos" role="list">
+            {% for s in sugerencias %}<li><button class="ejemplo" name="texto" value="{{ s }}">{{ s }}</button></li>{% endfor %}
+          </ul>
+        </form>
+      </section>
+    {% endif %}
+    {% for p in preguntas %}
+      <article class="turno" {% if forloop.last %}data-ultimo{% if recien %} data-recien{% endif %}{% endif %} aria-labelledby="pregunta-{{ p.pk }}">
+        <h2 id="pregunta-{{ p.pk }}">{{ p.texto }}</h2>
+        {% if p.pensando %}
+          <ol class="pasos" role="list">
+            {% for paso in p.pasos %}<li {% if forloop.last %}data-ahora{% endif %}>{{ paso.accion }}</li>{% empty %}<li data-ahora>Eligiendo dónde buscar</li>{% endfor %}
+          </ol>
+        {% elif p.estado == "error" or p.detenida %}
+          <p class="falla">{{ p.error|default:"La respuesta se quedó a la mitad." }}</p>
+          <form method="post" action="{{ direccion }}" hx-post="{{ direccion }}">{% csrf_token %}<button class="enlace" name="texto" value="{{ p.texto }}">Preguntar otra vez</button></form>
+        {% else %}
+          {% for f in p.frases %}
+            <p class="frase" style="--n:{{ forloop.counter0 }}">{{ f.texto }}
+              {% for c in f.citas %}
+                {% if c.abre_pagina %}<a class="cita" id="cita-{{ c.clave }}" href="{{ direccion }}?cita={{ c.clave }}" hx-get="{{ direccion }}?cita={{ c.clave }}" hx-replace-url="true" data-ver-pagina title="{{ c.ayuda }}" {% if c.elegida %}aria-current="true"{% endif %}><mark>{{ c.nombre }}</mark></a>
+                {% elif c.enlace %}<a class="cita" href="{{ c.enlace }}" title="{{ c.ayuda }}"><mark>{{ c.nombre }}</mark></a>
+                {% else %}<span class="cita tenue">{{ c.nombre }} (ya no está)</span>{% endif %}
+              {% endfor %}
+            </p>
+          {% empty %}
+            <p class="frase no-hallado">No lo encontré en {% if expediente %}los documentos de este expediente{% else %}los expedientes{% endif %}.</p>
+            <p class="tenue">Prueba con otras palabras o revisa si falta subir un documento.</p>
+          {% endfor %}
+          <details class="rastro">
+            <summary>Cómo llegó a la respuesta</summary>
+            <ol>{% for paso in p.pasos %}<li>{{ paso.accion }}</li>{% endfor %}</ol>
+            {% with u=p.consumo %}<p>{{ u.veces }} llamada{{ u.veces|pluralize }} a la IA, {{ u.segundos|floatformat:1 }} segundos, {{ u.costo|floatformat:4 }} dólares.</p>{% endwith %}
+          </details>
+        {% endif %}
+      </article>
+    {% endfor %}
+    <form id="preguntar" class="preguntar" method="post" action="{{ direccion }}" hx-post="{{ direccion }}" hx-preserve
+      hx-on::after-request="if (event.detail.successful) this.reset()">
+      {% csrf_token %}
+      <label class="oculto" for="texto">Tu pregunta</label>
+      <input id="texto" name="texto" maxlength="500" required autocomplete="off" placeholder="Escribe tu pregunta" data-atajo="/">
+      <button class="boton">Preguntar</button>
+    </form>
+    {% if leyendo %}<p class="tenue">Todavía se {{ leyendo|pluralize:"lee,leen" }} {{ leyendo }} documento{{ leyendo|pluralize }}. La respuesta no {{ leyendo|pluralize:"lo,los" }} incluye.</p>{% endif %}
+  </div>
+  {% if hoja %}
+    {% include "expedientes/_visor.html" with charla=True %}
+  {% else %}
+    {% include "expedientes/_mesa.html" %}
+  {% endif %}
+</div>
+{% if request.htmx %}<p hx-swap-oob="innerHTML:#voz">{% if pensando %}{% if ultima.pasos %}{% with paso=ultima.pasos|last %}{{ paso.accion }}{% endwith %}{% else %}Buscando la respuesta{% endif %}{% elif recien %}{% for f in ultima.frases %}{{ f.texto }} {% empty %}{{ ultima.error|default:"No se encontró la respuesta." }}{% endfor %}{% endif %}</p>{% endif %}

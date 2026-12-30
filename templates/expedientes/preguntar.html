@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Preguntar{% if expediente %} sobre {{ expediente.nombre }}{% endif %}{% endblock %}
+{% block contenido %}
+{% if expediente %}
+  <a class="regresar" href="{{ expediente.get_absolute_url }}"><span aria-hidden="true">←</span> Revisión</a>
+{% else %}
+  <a class="regresar" href="{% url 'lista' %}"><span aria-hidden="true">←</span> Expedientes</a>
+{% endif %}
+<div class="encabezado">
+  <div>
+    {% if expediente %}
+      <h1 class="viaja" style="view-transition-name: expediente-{{ expediente.pk }}">{{ expediente.nombre }}</h1>
+      <p class="tenue">Preguntas sobre sus documentos</p>
+    {% else %}
+      <h1>Todos los expedientes</h1>
+      <p class="tenue">Preguntas sobre sus documentos</p>
+    {% endif %}
+  </div>
+  {% if preguntas %}
+  <div class="opciones">
+    {% if expediente %}{% url 'borrar_charla' expediente.pk as destino %}{% else %}{% url 'borrar_charla_de_todos' as destino %}{% endif %}
+    {% include "expedientes/_confirmar.html" with id="borrar" boton="Borrar conversación" pregunta="¿Borrar la conversación?" consecuencia="Se borran las preguntas y sus respuestas. Los documentos se quedan." %}
+  </div>
+  {% endif %}
+</div>
+<p id="voz" class="oculto" role="status"></p>
+{% include "expedientes/_charla.html" %}
+{% endblock %}

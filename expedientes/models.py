@@ -297,6 +297,25 @@ class Pregunta(models.Model):
     def __str__(self):
         return self.texto
 
+    @property
+    def detenida(self):
+        """El trabajador se cerró a la mitad: ya no va a responder."""
+        limite = timezone.now() - timedelta(minutes=3)
+        return self.estado == self.Estado.PENSANDO and self.actualizada < limite
+
+    @property
+    def pensando(self):
+        return self.estado == self.Estado.PENSANDO and not self.detenida
+
+    @property
+    def consumo(self):
+        llamadas = self.llamadas.all()
+        return {
+            "veces": len(llamadas),
+            "segundos": sum(ll.duracion_ms for ll in llamadas) / 1000,
+            "costo": sum(ll.costo_estimado for ll in llamadas),
+        }
+
 
 class LlamadaIA(models.Model):
     documento = models.ForeignKey(

@@ -8,6 +8,7 @@
     <p class="tenue">{{ expediente.tipo }}</p>
   </div>
   <div class="opciones">
+  <a class="boton" href="{% url 'preguntar' expediente.pk %}" data-atajo="p">Preguntar</a>
   {% url 'eliminar' expediente.pk as destino %}
   {% with pregunta="¿Eliminar «"|add:expediente.nombre|add:"»?" %}
     {% include "expedientes/_confirmar.html" with id="eliminar" boton="Eliminar expediente" consecuencia="Se borran sus documentos, sus datos y el historial de decisiones." %}

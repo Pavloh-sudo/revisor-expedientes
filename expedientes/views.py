@@ -147,10 +147,10 @@ def _panel_revision(contexto, parametros):
     datos = [f["dato"] for f in elegida.fuentes if f["dato"]] if elegida else []
     dato = _elegir(datos, parametros.get("dato")) or next(iter(datos), None)
     if dato:
-        visor = _visor(por_pk[dato.documento_id], dato)
+        visor = armar_visor(por_pk[dato.documento_id], dato)
     else:
         legible = next((d for d in contexto["documentos"] if d.paginas), None)
-        visor = _visor(legible) if legible and not elegida else {}
+        visor = armar_visor(legible) if legible and not elegida else {}
     return {"elegida": elegida, **visor}
 
 
@@ -171,11 +171,11 @@ def _panel_documento(contexto, parametros):
         "filas": [{"campo": c, "dato": datos.get(c["clave"])} for c in campos],
         "por_revisar": sum(not d.comprobado for d in datos.values()),
         "sin_encontrar": len(campos) - len(datos),
-        **_visor(documento, dato, parametros.get("pagina", "")),
+        **armar_visor(documento, dato, parametros.get("pagina", "")),
     }
 
 
-def _visor(documento, dato=None, pagina=""):
+def armar_visor(documento, dato=None, pagina=""):
     numero = dato.pagina if dato else int(pagina) if pagina.isdecimal() else 1
     numero = min(max(numero, 1), documento.paginas)
     with documento.archivo.open("rb") as archivo:

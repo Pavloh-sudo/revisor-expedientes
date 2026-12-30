@@ -326,3 +326,62 @@ a.fila:hover { background: var(--alto); }
   .fondo, .nitido, .aviso-flotante, .confirmar, .regresar span { transition: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+
+/* Preguntar: la conversación a la izquierda y las páginas en la mesa. */
+.charla { grid-template-columns: minmax(20rem, 34rem) minmax(0, 1fr); gap: 0 clamp(2rem, 4vw, 4rem); }
+.conversacion { min-width: 0; min-height: calc(100vh - 14.25rem); display: flex; flex-direction: column; gap: 2.25rem; }
+.empezar { display: grid; gap: .5rem; max-width: 60ch; }
+.turno { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; scroll-margin: 1rem 0 7rem; }
+.turno h2 { font-size: 1.0625rem; color: var(--tenue); font-weight: 600; }
+.frase { font-size: 1.25rem; line-height: 1.5; overflow-wrap: anywhere; text-wrap: pretty; }
+.no-hallado { font-weight: 600; }
+.cita { text-decoration: none; white-space: nowrap; font-size: .9375rem; }
+.cita mark { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; padding: .1rem .6rem; border-radius: 1rem; background: var(--alto); color: var(--accion); font-weight: 600; transition: background .2s, color .2s; }
+.cita:hover mark { background: color-mix(in oklab, var(--accion), transparent 78%); }
+.cita[aria-current] mark { background: var(--marcador); color: var(--sobre-marcador); }
+span.cita { white-space: normal; }
+.pasos { display: grid; gap: .35rem; color: var(--tenue); }
+.pasos li { overflow-wrap: anywhere; }
+.pasos [data-ahora] {
+  width: fit-content; color: transparent; background: linear-gradient(100deg, var(--tenue) 35%, var(--accion) 50%, var(--tenue) 65%) 100% 0 / 300% 100%;
+  background-clip: text; -webkit-background-clip: text; animation: brillar 1.6s linear infinite;
+}
+@keyframes brillar { to { background-position: 0 0; } }
+.turno[data-recien] .frase { animation: llegar .6s calc(.15s + var(--n) * .22s) var(--suave) backwards; }
+.turno[data-recien] .cita mark { animation: aparecer .4s calc(.45s + var(--n) * .22s) backwards; }
+@keyframes llegar { from { opacity: 0; translate: 0 .6rem; filter: blur(5px); } }
+.rastro { color: var(--tenue); font-size: .9375rem; }
+.rastro summary { cursor: pointer; width: fit-content; }
+.rastro summary:hover { color: var(--accion); }
+.rastro ol { margin: .5rem 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
+.preguntar { position: sticky; z-index: 1; bottom: 1rem; margin-top: auto; display: flex; gap: .4rem; padding: .4rem; background: var(--hoja); border: 1px solid var(--tenue); border-radius: .8rem; box-shadow: 0 1.25rem 0 .75rem var(--mesa); /* tapa lo que pasa por debajo */ }
+.preguntar:has(input:focus) { border-color: var(--accion); box-shadow: 0 0 0 1px var(--accion), 0 1.25rem 0 .75rem var(--mesa); }
+.preguntar input[type="text"], .preguntar input:not([type]) { flex: 1; min-width: 0; border: 0; background: none; color: inherit; font: inherit; padding: .5rem .75rem; outline: none; }
+.preguntar ::placeholder { color: var(--tenue); opacity: 1; }
+
+.mesa { position: sticky; top: 1rem; min-width: 0; }
+.mesa ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 1.25rem; margin-bottom: 1rem; }
+.mesa .papel { transition: opacity .5s, scale .5s var(--suave), box-shadow .5s; }
+.mesa a.papel:hover { scale: 1.05; }
+.mesa[data-pensando] li:not([data-ahora], [data-vista]) .papel { opacity: .3; scale: .96; }
+.mesa [data-vista] .papel { box-shadow: 0 0 0 2px var(--accion); }
+.mesa [data-ahora] .papel { box-shadow: 0 0 0 3px var(--accion), 0 0 2.25rem color-mix(in oklab, var(--accion), transparent 45%); scale: 1.03; }
+.mesa[data-pensando] [data-ahora] .papel { animation: iluminar .7s calc(var(--n) * 25ms) var(--suave) backwards; }
+.mesa[data-pensando] [data-ahora] .papel::after {
+  content: ""; position: absolute; inset: -40% 0 auto; height: 40%; border-bottom: 2px solid #12b5d6;
+  background: linear-gradient(transparent, rgb(18 181 214 / .3)); animation: escanear 1.4s calc(var(--n) * 60ms) ease-in-out infinite alternate;
+}
+@keyframes iluminar { from { opacity: .3; scale: .96; box-shadow: 0 0 0 0 transparent; } }
+@media (max-width: 60rem) {
+  .charla { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .conversacion { min-height: 0; }
+  .mesa { position: static; }
+  .mesa ol { grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr)); gap: .6rem; }
+  .cita { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frase, .cita mark, .pasos [data-ahora], .mesa .papel, .mesa .papel::after { animation: none !important; transition: none; }
+  .pasos [data-ahora] { color: var(--accion); background: none; }
+  .mesa .papel::after { display: none; }
+}

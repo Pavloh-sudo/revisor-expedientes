@@ -48,7 +48,7 @@ usarAtajos.addEventListener("change", () => {
   localStorage.setItem("atajos", usarAtajos.checked ? "si" : "no");
 });
 function mover(paso) {
-  const opciones = [...document.querySelectorAll(".observaciones h3 a, .filas a.fila, .expediente")];
+  const opciones = [...document.querySelectorAll(".observaciones h3 a, .filas a.fila, .expediente, a.cita[data-ver-pagina]")];
   if (!opciones.length) return;
   let actual = opciones.indexOf(document.activeElement);
   if (actual < 0) actual = opciones.findIndex((o) => o.ariaCurrent === "true");
@@ -97,16 +97,19 @@ for (const aviso of document.querySelectorAll('.aviso-flotante:not([data-nivel="
 function trazarHilo(animar) {
   const trabajo = document.getElementById("trabajo");
   trabajo?.querySelector(".hilo")?.remove();
-  const dato = trabajo?.querySelector(".fila[aria-current] mark")?.getClientRects()[0];
+  const dato = trabajo?.querySelector(".fila[aria-current] mark, .cita[aria-current] mark")?.getClientRects()[0];
   const cita = trabajo?.querySelector(".marca-texto");
   if (!dato || !cita || matchMedia("(max-width: 60rem)").matches) return;
   const base = trabajo.getBoundingClientRect();
   const fin = { x: cita.offsetLeft + cita.offsetParent.getBoundingClientRect().left - base.left - 4 };
   fin.y = cita.offsetParent.getBoundingClientRect().top + cita.offsetTop + cita.offsetHeight / 2 - base.top;
   const ini = { x: dato.right - base.left + 4, y: dato.top + dato.height / 2 - base.top };
-  const medio = Math.max((fin.x - ini.x) * 0.55, 40);
+  // En la conversación sale recta hasta el borde, para no cruzar el texto.
+  const borde = trabajo.querySelector(".conversacion")?.getBoundingClientRect().right - base.left;
+  const sale = Math.max(borde || 0, ini.x);
+  const medio = Math.max((fin.x - sale) * 0.55, 40);
   trabajo.insertAdjacentHTML("beforeend", `<svg class="hilo${animar ? " animado" : ""}" aria-hidden="true">
-    <path pathLength="1" d="M${ini.x} ${ini.y} C${ini.x + medio} ${ini.y} ${fin.x - medio} ${fin.y} ${fin.x} ${fin.y}"/>
+    <path pathLength="1" d="M${ini.x} ${ini.y} H${sale} C${sale + medio} ${ini.y} ${fin.x - medio} ${fin.y} ${fin.x} ${fin.y}"/>
     <circle cx="${fin.x}" cy="${fin.y}" r="4"/></svg>`);
 }
 // Durante el fundido la línea quedaría debajo de los paneles: se dibuja al terminar.
@@ -152,6 +155,16 @@ addEventListener("pagereveal", (e) => {
   if (!e.viewTransition) return;
   e.viewTransition.ready.catch(() => {}); // el navegador puede saltársela
   nombrarPestanas(window.navigation?.activation?.from?.url, e.viewTransition);
+});
+
+// La conversación se abre y avanza hasta la última pregunta.
+function irALaUltima() {
+  const turno = document.querySelector(".turno[data-ultimo]");
+  turno?.scrollIntoView({ block: turno.offsetHeight > innerHeight * 0.6 ? "start" : "center" });
+}
+if (!location.search) irALaUltima();
+document.addEventListener("htmx:afterSwap", (e) => {
+  if (e.detail.requestConfig?.verb === "post") irALaUltima();
 });
 
 let irAPagina = false;

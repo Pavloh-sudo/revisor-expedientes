@@ -149,7 +149,23 @@ def test_un_dato_corregido_se_cita_como_corregido(expediente_leido, monkeypatch)
     assert guardada["dato"] == DatoExtraido.objects.get(corregido_por="Pablo").pk
 
 
+def test_un_tropiezo_no_pierde_lo_buscado(expediente_leido, monkeypatch):
+    monkeypatch.setattr(agente, "ESPERA", 0)
+    tropiezos = [ErrorTemporal("503")]
+
+    def tropieza(_):
+        if tropiezos:
+            raise tropiezos.pop()
+        return cita("Termina el 15/10/2027.", REAL)
+
+    p, guion = preguntar(monkeypatch, expediente_leido, BUSCA_FIN, tropieza, tropieza)
+    assert len(p.frases) == 1
+    assert len(p.pasos) == 1
+
+
 def test_error_temporal_agota_reintentos(expediente_leido, monkeypatch):
+    monkeypatch.setattr(agente, "ESPERA", 0)
+
     def falla(_):
         raise ErrorTemporal("429")
 

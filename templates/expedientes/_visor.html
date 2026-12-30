@@ -1,6 +1,6 @@
 {% url 'pagina' visto.pk pagina as imagen %}
 <section id="visor" class="visor" aria-label="{{ visto.nombre_tipo }}, página {{ pagina }} de {{ visto.paginas }}">
-  <div class="hoja" {% if hoja.cajas %}data-foco{% endif %}>
+  <div class="hoja" {% if charla %}style="view-transition-name: hoja-{{ visto.pk }}-{{ pagina }}"{% endif %} {% if hoja.cajas %}data-foco{% endif %}>
     <img class="fondo" src="{{ imagen }}" width="{{ hoja.ancho }}" height="{{ hoja.alto }}"
       alt="{{ visto.nombre_tipo }}, página {{ pagina }}{% if dato %}. Resaltado: {{ dato.texto_origen }}{% endif %}">
     {% for c in hoja.cajas %}
@@ -9,8 +9,10 @@
     {% endfor %}
   </div>
   <div class="pie-visor">
-    <p class="tenue">{{ visto.nombre_tipo }}, página {{ pagina }} de {{ visto.paginas }}</p>
-    {% if actual and visto.paginas > 1 %}
+    <p class="tenue">{{ visto.nombre_tipo }}, página {{ pagina }} de {{ visto.paginas }}{% if charla and not expediente %}<br>{{ visto.expediente.nombre }}{% endif %}</p>
+    {% if charla %}
+      <a class="enlace" href="{{ visto.expediente.get_absolute_url }}?doc={{ visto.pk }}&amp;pagina={{ pagina }}">Abrir el documento</a>
+    {% elif actual and visto.paginas > 1 %}
       <ol class="tira" role="list" aria-label="Páginas" {% if visto.paginas > 12 %}data-larga{% endif %}>
         {% for n in visto.numeros %}
           <li><a id="pagina-{{ n }}" href="?doc={{ visto.pk }}&amp;pagina={{ n }}" hx-get="?doc={{ visto.pk }}&amp;pagina={{ n }}" hx-push-url="true"

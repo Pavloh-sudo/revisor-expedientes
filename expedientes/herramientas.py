@@ -99,8 +99,6 @@ class Herramientas:
 
     def _pagina(self, documento, numero, texto):
         nombre = f"{documento.nombre_tipo if documento.tipo else documento.nombre}, p. {numero}"
-        if not self.alcance:
-            nombre = f"{documento.expediente.nombre}: {nombre}"
         return self._fuente(
             texto, tipo="pagina", documento=documento.pk, pagina=numero, nombre=nombre
         )
@@ -202,7 +200,7 @@ class Herramientas:
                 tipo="observacion",
                 expediente=expediente.pk,
                 observacion=o.pk,
-                nombre=o.titulo if self.alcance else f"{expediente.nombre}: {o.titulo}",
+                nombre=o.titulo,
             ),
             "expediente": expediente.nombre,
             "estado": Observacion.Estado(o.estado).label,
