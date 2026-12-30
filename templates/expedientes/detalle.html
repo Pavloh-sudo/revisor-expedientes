@@ -1,11 +1,17 @@
 {% extends "base.html" %}
 {% block titulo %}{{ expediente.nombre }}{% endblock %}
 {% block contenido %}
+<a class="regresar" href="{% url 'lista' %}"><span aria-hidden="true">←</span> Expedientes</a>
 <div class="encabezado">
   <div>
     <h1 class="viaja" style="view-transition-name: expediente-{{ expediente.pk }}">{{ expediente.nombre }}</h1>
     <p class="tenue">{{ expediente.tipo }}</p>
   </div>
+  <div class="opciones">
+  {% url 'eliminar' expediente.pk as destino %}
+  {% with pregunta="¿Eliminar «"|add:expediente.nombre|add:"»?" %}
+    {% include "expedientes/_confirmar.html" with id="eliminar" boton="Eliminar expediente" consecuencia="Se borran sus documentos, sus datos y el historial de decisiones." %}
+  {% endwith %}
   <details class="agregar">
     <summary class="boton secundario">Agregar documentos</summary>
     <form method="post" enctype="multipart/form-data" action="{% url 'agregar' expediente.pk %}">
@@ -18,6 +24,7 @@
       <button class="boton">Subir y leer</button>
     </form>
   </details>
+  </div>
 </div>
 {% include "expedientes/_trabajo.html" %}
 {% endblock %}

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Nuevo expediente{% endblock %}
 {% block contenido %}
+<a class="regresar" href="{% url 'lista' %}"><span aria-hidden="true">←</span> Expedientes</a>
 <h1>Nuevo expediente</h1>
 <div class="dos">
   <form class="formulario" method="post" enctype="multipart/form-data" novalidate>

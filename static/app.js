@@ -20,6 +20,18 @@ document.addEventListener("click", (e) => {
   if (boton) boton.form.nota.required = "pideMotivo" in boton.dataset;
 });
 
+// Los avisos se van solos, salvo los errores o si la persona está sobre ellos.
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-cerrar]")) e.target.closest(".aviso-flotante").remove();
+});
+for (const aviso of document.querySelectorAll('.aviso-flotante:not([data-nivel="error"])')) {
+  const cerrar = () => {
+    if (aviso.matches(":hover, :focus-within")) setTimeout(cerrar, 3000);
+    else aviso.remove();
+  };
+  setTimeout(cerrar, 12000);
+}
+
 let irAPagina = false;
 document.addEventListener("click", (e) => {
   irAPagina = Boolean(e.target.closest("[data-ver-pagina]"));

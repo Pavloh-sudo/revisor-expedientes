@@ -3,7 +3,8 @@ import time
 
 from celery import shared_task
 from django.conf import settings
-from django.db import transaction
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import DatabaseError, transaction
 
 from ia import ErrorIA, ErrorTemporal, obtener_motor
 
@@ -19,20 +20,30 @@ ESPERAS = [5, 20, 60, 120]
 @shared_task(bind=True, max_retries=len(ESPERAS))
 def procesar_documento(self, documento_id):
     """Lee, clasifica, extrae y comprueba. Repetirla no duplica datos."""
-    documento = Documento.objects.select_related("expediente__tipo").get(pk=documento_id)
-    if documento.estado == Documento.Estado.LISTO:
+    documentos = Documento.objects.filter(pk=documento_id)
+    documento = documentos.select_related("expediente__tipo").first()
+    if not documento or documento.estado == Documento.Estado.LISTO:
         return
+    try:
+        _procesar(self, documento)
+    except (DatabaseError, ObjectDoesNotExist):
+        if documentos.exists():
+            raise
+        log.info("documento %s: lo eliminaron durante la lectura", documento_id)
+
+
+def _procesar(tarea, documento):
     documento.marcar(Documento.Estado.LEYENDO)
-    log.info("documento %s: inicia", documento_id)
+    log.info("documento %s: inicia", documento.pk)
     try:
         with documento.archivo.open("rb") as archivo:
             paginas = leer_paginas(archivo.read(), settings.MAX_PAGINAS_POR_PDF)
         lectura, motor = _consultar(documento, paginas)
         _guardar(documento, paginas, lectura, motor)
     except ErrorTemporal as e:
-        if self.request.retries < self.max_retries:
+        if tarea.request.retries < tarea.max_retries:
             documento.marcar(Documento.Estado.PENDIENTE)
-            raise self.retry(exc=e, countdown=ESPERAS[self.request.retries]) from e
+            raise tarea.retry(exc=e, countdown=ESPERAS[tarea.request.retries]) from e
         documento.marcar(
             Documento.Estado.ERROR, "El servicio de IA no respondió. Intenta más tarde."
         )
@@ -42,7 +53,7 @@ def procesar_documento(self, documento_id):
         documento.marcar(Documento.Estado.ERROR, "Ocurrió un error inesperado al leerlo.")
         raise
     revisar(documento.expediente_id)
-    log.info("documento %s: %s", documento_id, documento.estado)
+    log.info("documento %s: %s", documento.pk, documento.estado)
 
 
 def _consultar(documento, paginas):

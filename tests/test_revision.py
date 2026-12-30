@@ -5,7 +5,7 @@ import pytest
 
 from ejemplos.generador import EJEMPLOS, esperado
 from expedientes.alta_proveedor import ALTA_PROVEEDOR
-from expedientes.models import Observacion
+from expedientes.models import DatoExtraido, Observacion
 from expedientes.revision import DecisionNoValida, corregir, decidir, evaluar, revisar, validar
 
 HOY = date(2026, 12, 30)
@@ -186,3 +186,33 @@ def test_no_corrige_datos_ajenos(con_error):
     ajeno = {"documento": rfc.origenes[0]["documento"], "campo": "total"}
     with pytest.raises(DecisionNoValida):
         corregir(rfc.pk, ajeno, "1", "Pablo")
+
+
+def test_deshacer_una_correccion_devuelve_el_dato(con_error):
+    rfc = con_error.observaciones.get(regla="rfc:factura")
+    corregir(rfc.pk, rfc.origenes[0], "SCA180312QX4", "Pablo")
+    decidir(rfc.pk, "reabrir", "Pablo")
+    rfc.refresh_from_db()
+    assert rfc.pendiente
+    dato = DatoExtraido.objects.get(documento=rfc.origenes[0]["documento"], campo="rfc")
+    assert (dato.valor, dato.corregido_por) == ("SCA180312QX9", "")
+
+
+def test_no_deshace_si_el_dato_volvio_a_cambiar(con_error):
+    rfc = con_error.observaciones.get(regla="rfc:factura")
+    corregir(rfc.pk, rfc.origenes[0], "SCA180312QX7", "Pablo")
+    otra = con_error.observaciones.pendientes().get(regla="rfc:factura")
+    corregir(otra.pk, otra.origenes[0], "SCA180312QX4", "Pablo")
+    with pytest.raises(DecisionNoValida, match="volvió a cambiar"):
+        decidir(rfc.pk, "reabrir", "Pablo")
+
+
+def test_corregir_sin_resolver_no_cuenta_como_corregida(con_error):
+    domicilio = con_error.observaciones.get(regla="domicilio:comprobante_domicilio")
+    dato = DatoExtraido.objects.get(
+        documento=domicilio.origenes[0]["documento"], campo=domicilio.origenes[0]["campo"]
+    )
+    with pytest.raises(DecisionNoValida, match="sigue igual"):
+        corregir(domicilio.pk, domicilio.origenes[0], dato.valor.upper(), "Pablo")
+    domicilio.refresh_from_db()
+    assert domicilio.pendiente

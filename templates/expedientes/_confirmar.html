@@ -1,0 +1,10 @@
+<button class="enlace peligro" type="button" command="show-modal" commandfor="{{ id }}">{{ boton }}</button>
+<dialog id="{{ id }}" class="confirmar" aria-labelledby="{{ id }}-titulo">
+  <h2 id="{{ id }}-titulo">{{ pregunta }}</h2>
+  <p>{{ consecuencia }} Esto no se puede deshacer.</p>
+  <form method="post" action="{{ destino }}">
+    {% csrf_token %}
+    <button class="boton secundario" type="button" command="close" commandfor="{{ id }}" autofocus>Cancelar</button>
+    <button class="boton riesgo">{{ boton }}</button>
+  </form>
+</dialog>

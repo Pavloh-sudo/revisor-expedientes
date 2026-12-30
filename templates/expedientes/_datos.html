@@ -38,4 +38,10 @@
   {% if actual.se_puede_reintentar %}
     <form method="post" action="{% url 'reintentar' actual.pk %}">{% csrf_token %}<button class="boton secundario">Volver a intentar</button></form>
   {% endif %}
+  {% if not actual.en_proceso and documentos|length > 1 %}
+    {% url 'quitar' actual.pk as destino %}
+    {% with pregunta="¿Quitar "|add:actual.nombre|add:"?" %}
+      {% include "expedientes/_confirmar.html" with id="quitar" boton="Quitar documento" consecuencia="Se borran el archivo y sus datos, y el expediente se revisa otra vez." %}
+    {% endwith %}
+  {% endif %}
 </section>

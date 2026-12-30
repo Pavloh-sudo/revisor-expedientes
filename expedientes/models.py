@@ -205,6 +205,11 @@ class Observacion(models.Model):
     def confirmada(self):
         return self.vigente and self.estado == self.Estado.ACEPTADA
 
+    @property
+    def se_puede_reabrir(self):
+        """Una corrección se deshace aunque la regla ya no encuentre la observación."""
+        return self.estado == self.Estado.CORREGIDA or (self.vigente and not self.pendiente)
+
 
 class Decision(models.Model):
     """Historial. Solo se agrega; nunca se modifica."""
@@ -221,6 +226,8 @@ class Decision(models.Model):
     accion = models.CharField(max_length=10, choices=Accion)
     quien = models.CharField(max_length=80)
     nota = models.TextField(blank=True, default="")
+    # Solo al corregir: qué dato cambió y cómo estaba, para poder deshacerlo.
+    cambio = models.JSONField(null=True, blank=True)
     creada = models.DateTimeField(auto_now_add=True)
 
     class Meta:

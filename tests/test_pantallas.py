@@ -163,3 +163,43 @@ def test_un_problema_confirmado_no_se_muestra_como_resuelto(client):
         html = client.get(pagina).content.decode()
         assert "1 problema confirmado" in html
         assert "Nada pendiente" not in html
+
+
+def test_deshacer_desde_el_aviso(client):
+    abrir(client, "total-distinto")
+    decidir = reverse("decidir", args=[Observacion.objects.get().pk])
+    r = client.post(decidir, {"accion": "aceptar", "quien": "Pablo"}, follow=True)
+    assert "Confirmaste el problema." in r.content.decode()
+    assert "Deshacer" in r.content.decode()
+    client.post(decidir, {"accion": "reabrir"})
+    assert Observacion.objects.get().pendiente
+
+
+def test_eliminar_borra_tambien_los_archivos(client, django_capture_on_commit_callbacks):
+    abrir(client, "completo")
+    archivos = [d.archivo for d in Documento.objects.all()]
+    with django_capture_on_commit_callbacks(execute=True):
+        r = client.post(reverse("eliminar", args=[Expediente.objects.get().pk]), follow=True)
+    assert "Eliminaste" in r.content.decode()
+    assert not Expediente.objects.exists()
+    assert not any(a.storage.exists(a.name) for a in archivos)
+
+
+def test_quitar_un_documento_revisa_otra_vez(client):
+    abrir(client, "completo")
+    client.post(reverse("quitar", args=[Documento.objects.get(tipo="factura").pk]))
+    assert Observacion.objects.pendientes().get().titulo == "Falta: Factura"
+
+
+def test_no_quita_el_unico_documento(client):
+    abrir(client, "completo")
+    unico = Documento.objects.first()
+    Documento.objects.exclude(pk=unico.pk).delete()
+    r = client.post(reverse("quitar", args=[unico.pk]), follow=True)
+    assert "Es el único documento" in r.content.decode()
+    assert Documento.objects.exists()
+
+
+def test_eliminar_solo_por_post(client):
+    abrir(client, "completo")
+    assert client.get(reverse("eliminar", args=[Expediente.objects.get().pk])).status_code == 405

@@ -11,7 +11,7 @@ from ejemplos.generador import EJEMPLOS, generar
 from . import revision
 from .forms import AgregarForm, ExpedienteForm
 from .lectura import PdfNoLegible, dibujar_pagina, ubicar
-from .models import Documento, Expediente, Observacion, TipoExpediente
+from .models import Decision, Documento, Expediente, Observacion, TipoExpediente
 from .revision import DecisionNoValida
 from .tasks import procesar_documento
 
@@ -156,7 +156,15 @@ def _visor(documento, dato=None, pagina=""):
     return {"visto": documento, "dato": dato, "pagina": numero, "hoja": hoja}
 
 
-def _decidir(request, pk, accion):
+HECHO = {
+    Decision.Accion.ACEPTAR: "Confirmaste el problema.",
+    Decision.Accion.DESCARTAR: "Descartaste la observación.",
+    Decision.Accion.CORREGIR: "Corregiste el dato y se revisó otra vez.",
+    Decision.Accion.REABRIR: "La observación volvió a la lista.",
+}
+
+
+def _decidir(request, pk, nombre, accion):
     observacion = get_object_or_404(Observacion.objects.select_related("expediente"), pk=pk)
     quien = " ".join(request.POST.get("quien", "").split())[:80] or request.session.get("quien", "")
     destino = observacion.expediente.get_absolute_url()
@@ -167,13 +175,16 @@ def _decidir(request, pk, accion):
         destino += f"?obs={pk}"
     else:
         request.session["quien"] = quien
+        # La etiqueta lleva la observación que el aviso ofrece deshacer.
+        deshacer = "" if nombre == Decision.Accion.REABRIR else str(pk)
+        messages.success(request, HECHO[nombre], extra_tags=deshacer)
     return redirect(destino)
 
 
 @require_POST
 def decidir_observacion(request, pk):
     accion, nota = request.POST.get("accion", ""), request.POST.get("nota", "").strip()
-    return _decidir(request, pk, lambda quien: revision.decidir(pk, accion, quien, nota))
+    return _decidir(request, pk, accion, lambda quien: revision.decidir(pk, accion, quien, nota))
 
 
 @require_POST
@@ -184,7 +195,12 @@ def corregir_observacion(request, pk):
         "campo": request.POST.get("campo", ""),
     }
     valor = request.POST.get("valor", "")
-    return _decidir(request, pk, lambda quien: revision.corregir(pk, origen, valor, quien))
+    return _decidir(
+        request,
+        pk,
+        Decision.Accion.CORREGIR,
+        lambda quien: revision.corregir(pk, origen, valor, quien),
+    )
 
 
 @require_GET
@@ -210,3 +226,33 @@ def reintentar(request, pk):
             documento.marcar(Documento.Estado.PENDIENTE)
             transaction.on_commit(lambda: procesar_documento.delay(pk))
     return redirect(f"{documento.expediente.get_absolute_url()}?doc={pk}")
+
+
+def _borrar_archivos(documentos):
+    archivos = [d.archivo for d in documentos]
+    transaction.on_commit(lambda: [a.storage.delete(a.name) for a in archivos])
+
+
+@require_POST
+@transaction.atomic
+def eliminar(request, pk):
+    expediente = get_object_or_404(Expediente.objects.select_for_update(), pk=pk)
+    _borrar_archivos(expediente.documentos.all())
+    expediente.delete()
+    messages.success(request, f"Eliminaste «{expediente.nombre}».")
+    return redirect("lista")
+
+
+@require_POST
+@transaction.atomic
+def quitar(request, pk):
+    documento = get_object_or_404(Documento, pk=pk)
+    expediente = Expediente.objects.select_for_update().get(pk=documento.expediente_id)
+    if expediente.documentos.count() == 1:
+        messages.error(request, "Es el único documento. Agrega otro antes de quitarlo.")
+        return redirect(f"{expediente.get_absolute_url()}?doc={pk}")
+    _borrar_archivos([documento])
+    documento.delete()
+    revision.revisar(expediente.pk)
+    messages.success(request, f"Quitaste {documento.nombre}.")
+    return redirect(expediente)

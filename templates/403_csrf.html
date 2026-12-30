@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Vuelve a intentarlo{% endblock %}
+{% block contenido %}
+<div class="vacio">
+  <h1>No se guardó el cambio</h1>
+  <p>La página llevaba mucho tiempo abierta. Regresa, recárgala y vuelve a intentarlo.</p>
+  <p><a class="boton" href="{% url 'lista' %}">Ver los expedientes</a></p>
+</div>
+{% endblock %}

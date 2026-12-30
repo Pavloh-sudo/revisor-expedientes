@@ -33,9 +33,9 @@
               {% for d in o.decisiones.all %}
                 <p><strong>{{ d.quien }}</strong>: {{ d.get_accion_display|lower }}, <time datetime="{{ d.creada|date:'c' }}">{{ d.creada|date:"j M, H:i"|lower }}</time>.{% if d.nota %} <span class="nota">{{ d.nota }}</span>{% endif %}</p>
               {% endfor %}
-              {% if o.vigente %}
+              {% if o.se_puede_reabrir %}
                 <form method="post" action="{% url 'decidir' o.pk %}">{% csrf_token %}
-                  <button class="enlace" name="accion" value="reabrir">Volver a abrir</button>
+                  <button class="enlace" name="accion" value="reabrir">{% if o.estado == "corregida" %}Deshacer la corrección{% else %}Volver a abrir{% endif %}</button>
                 </form>
               {% endif %}
             </li>

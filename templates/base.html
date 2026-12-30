@@ -21,7 +21,17 @@
     </p>
   </header>
   <main id="contenido" tabindex="-1">
-    {% for m in messages %}<p class="aviso" role="alert">{{ m }}</p>{% endfor %}
+    <div class="avisos">
+      {% for m in messages %}
+        <div class="aviso-flotante" data-nivel="{{ m.level_tag }}" role="{% if m.level_tag == 'error' %}alert{% else %}status{% endif %}">
+          <p>{{ m }}</p>
+          {% if m.extra_tags %}
+            <form method="post" action="{% url 'decidir' m.extra_tags %}">{% csrf_token %}<button class="enlace" name="accion" value="reabrir">Deshacer</button></form>
+          {% endif %}
+          <button class="cerrar" type="button" data-cerrar aria-label="Cerrar aviso">×</button>
+        </div>
+      {% endfor %}
+    </div>
     {% block contenido %}{% endblock %}
   </main>
 </body>

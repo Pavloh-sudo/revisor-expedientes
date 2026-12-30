@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}No encontrado{% endblock %}
+{% block contenido %}
+<div class="vacio">
+  <h1>Esto ya no está aquí</h1>
+  <p>Quizá se eliminó o la dirección tiene un error.</p>
+  <p><a class="boton" href="{% url 'lista' %}">Ver los expedientes</a></p>
+</div>
+{% endblock %}

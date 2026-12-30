@@ -176,12 +176,12 @@ OPERACIONES = {"iguales": _iguales, "suma": _suma, "vigente": _vigente}
 
 @transaction.atomic
 def revisar(expediente_id):
-    """Actualiza las observaciones. Las decisiones ya tomadas se conservan."""
+    """Actualiza las observaciones y conserva las decisiones. Falso si aún hay lecturas."""
     expediente = Expediente.objects.select_for_update(of=("self",)).select_related("tipo")
     expediente = expediente.get(pk=expediente_id)
     documentos = list(expediente.documentos.prefetch_related("datos"))
     if any(d.en_proceso for d in documentos):
-        return  # el último en terminar hará la revisión
+        return False  # el último en terminar hará la revisión
     leidos = [d for d in documentos if d.estado == Documento.Estado.LISTO]
     hallazgos = {
         h.huella: h for h in evaluar(expediente.tipo.definicion, leidos, timezone.localdate())
@@ -202,6 +202,7 @@ def revisar(expediente_id):
                 "vigente": True,
             },
         )
+    return True
 
 
 class DecisionNoValida(Exception):
@@ -224,11 +225,34 @@ def decidir(observacion_id, accion, quien, nota=""):
         raise DecisionNoValida("Escribe tu nombre para guardar la decisión.")
     if accion == Decision.Accion.DESCARTAR and not nota:
         raise DecisionNoValida("Escribe por qué la descartas.")
-    if not observacion.vigente or observacion.pendiente == (accion == Decision.Accion.REABRIR):
+    reabrir = accion == Decision.Accion.REABRIR
+    if not (observacion.se_puede_reabrir if reabrir else observacion.pendiente):
         raise DecisionNoValida("La observación cambió. Revisa su estado actual.")
+    corregida = observacion.estado == Observacion.Estado.CORREGIDA
+    if corregida:
+        _restaurar(observacion)
     observacion.estado = ESTADO_TRAS[accion]
     observacion.save(update_fields=["estado"])
     observacion.decisiones.create(accion=accion, quien=quien, nota=nota)
+    if corregida:
+        revisar(observacion.expediente_id)
+
+
+GUARDADOS = ["valor", "pagina", "texto_origen", "comprobado", "motivo", "corregido_por"]
+
+
+def _restaurar(observacion):
+    """Deja el dato como estaba antes de la última corrección."""
+    cambio = observacion.decisiones.filter(accion=Decision.Accion.CORREGIR).last().cambio
+    dato = cambio and DatoExtraido.objects.filter(**cambio["dato"]).first()
+    if not dato or dato.valor != cambio["despues"]:
+        raise DecisionNoValida("El dato volvió a cambiar, así que ya no se puede deshacer.")
+    if cambio["antes"] is None:
+        dato.delete()
+        return
+    for nombre, valor in cambio["antes"].items():
+        setattr(dato, nombre, valor)
+    dato.save()
 
 
 @transaction.atomic
@@ -247,6 +271,7 @@ def corregir(observacion_id, origen, valor, quien):
     anterior = como(dato.valor, campo["formato"]) if dato else "sin dato"
     if dato and dato.valor == valor and dato.comprobado:
         raise DecisionNoValida("Ese valor es el mismo que ya estaba.")
+    antes = {n: getattr(dato, n) for n in GUARDADOS} if dato else None
     dato = dato or DatoExtraido(documento=documento, campo=campo["clave"], pagina=1)
     dato.valor, dato.corregido_por, dato.comprobado, dato.motivo = valor, quien, True, ""
     dato.save()
@@ -257,8 +282,18 @@ def corregir(observacion_id, origen, valor, quien):
         f"{campo['nombre']} en {documento.nombre_tipo}: "
         f"{anterior} → {como(valor, campo['formato'])}"
     )
-    observacion.decisiones.create(accion=Decision.Accion.CORREGIR, quien=quien, nota=nota)
-    revisar(documento.expediente_id)
+    cambio = {
+        "dato": {"documento_id": documento.pk, "campo": campo["clave"]},
+        "antes": antes,
+        "despues": valor,
+    }
+    observacion.decisiones.create(
+        accion=Decision.Accion.CORREGIR, quien=quien, nota=nota, cambio=cambio
+    )
+    if revisar(documento.expediente_id):
+        observacion.refresh_from_db()
+        if observacion.vigente:  # se cancela todo: no queda como corregida
+            raise DecisionNoValida("Con ese valor el problema sigue igual.")
 
 
 def validar(formato, valor):
