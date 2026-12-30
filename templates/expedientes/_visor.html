@@ -1,0 +1,24 @@
+{% url 'pagina' visto.pk pagina as imagen %}
+<section id="visor" class="visor" aria-label="{{ visto.nombre_tipo }}, página {{ pagina }} de {{ visto.paginas }}">
+  <div class="hoja" {% if hoja.cajas %}data-foco{% endif %}>
+    <img class="fondo" src="{{ imagen }}" width="{{ hoja.ancho }}" height="{{ hoja.alto }}"
+      alt="{{ visto.nombre_tipo }}, página {{ pagina }}{% if dato %}. Resaltado: {{ dato.texto_origen }}{% endif %}">
+    {% for c in hoja.cajas %}
+      <img class="nitido" src="{{ imagen }}" width="{{ hoja.ancho }}" height="{{ hoja.alto }}" alt="" style="--x:{{ c.x|safe }}%;--y:{{ c.y|safe }}%;--an:{{ c.ancho|safe }}%;--al:{{ c.alto|safe }}%">
+      <i class="marca-texto" style="left:{{ c.x|safe }}%;top:{{ c.y|safe }}%;width:{{ c.ancho|safe }}%;height:{{ c.alto|safe }}%"></i>
+    {% endfor %}
+  </div>
+  <div class="pie-visor">
+    <p class="tenue">{{ visto.nombre_tipo }}, página {{ pagina }} de {{ visto.paginas }}</p>
+    {% if actual and visto.paginas > 1 %}
+      <ol class="paginas" role="list" aria-label="Páginas">
+        {% for n in visto.numeros %}
+          <li><a id="pagina-{{ n }}" href="?doc={{ visto.pk }}&amp;pagina={{ n }}" hx-get="?doc={{ visto.pk }}&amp;pagina={{ n }}" hx-push-url="true"
+            aria-label="Página {{ n }}" {% if n == pagina %}aria-current="page"{% endif %}>{{ n }}</a></li>
+        {% endfor %}
+      </ol>
+    {% elif dato %}
+      <a class="enlace" href="?doc={{ visto.pk }}&amp;pagina={{ pagina }}" hx-get="?doc={{ visto.pk }}&amp;pagina={{ pagina }}" hx-push-url="true">Ver sin desenfoque</a>
+    {% endif %}
+  </div>
+</section>

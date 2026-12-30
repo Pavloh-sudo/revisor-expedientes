@@ -8,9 +8,11 @@ from django.views.decorators.vary import vary_on_headers
 
 from ejemplos.generador import EJEMPLOS, generar
 
+from . import revision
 from .forms import AgregarForm, ExpedienteForm
 from .lectura import PdfNoLegible, dibujar_pagina, ubicar
-from .models import Documento, Expediente, TipoExpediente
+from .models import Documento, Expediente, Observacion, TipoExpediente
+from .revision import DecisionNoValida
 from .tasks import procesar_documento
 
 
@@ -77,20 +79,28 @@ def agregar(request, pk):
 @require_GET
 @vary_on_headers("HX-Request")
 def detalle(request, pk):
+    """Con `doc` muestra los datos de un documento; sin él, la revisión del expediente."""
     expediente = get_object_or_404(Expediente.objects.select_related("tipo"), pk=pk)
-    documentos = list(expediente.documentos.all())
-    for d in documentos:
-        d.expediente = expediente  # evita una consulta por documento
+    documentos = list(expediente.documentos.prefetch_related("datos"))
     if not documentos:
         raise Http404
-    actual = _elegir(documentos, request.GET.get("doc")) or documentos[0]
+    for d in documentos:
+        d.expediente = expediente  # evita una consulta por documento
+    observaciones = list(expediente.observaciones.prefetch_related("decisiones"))
+    actual = _elegir(documentos, request.GET.get("doc"))
     contexto = {
         "expediente": expediente,
         "documentos": documentos,
         "actual": actual,
         "en_proceso": any(d.en_proceso for d in documentos),
-        **_panel(actual, request.GET),
+        "listos": sum(not d.en_proceso for d in documentos),
+        "pendientes": [o for o in observaciones if o.pendiente],
+        "confirmadas": [o for o in observaciones if o.confirmada],
+        "resueltas": [o for o in observaciones if not o.pendiente and o.decisiones.all()],
+        "quien": request.session.get("quien", ""),
     }
+    panel = _panel_documento if actual else _panel_revision
+    contexto |= panel(contexto, request.GET)
     plantilla = "_trabajo" if request.htmx else "detalle"
     return render(request, f"expedientes/{plantilla}.html", contexto)
 
@@ -99,25 +109,82 @@ def _elegir(objetos, pk):
     return next((o for o in objetos if str(o.pk) == pk), None)
 
 
-def _panel(documento, parametros):
+def _panel_revision(contexto, parametros):
+    if contexto["en_proceso"]:
+        return {}
+    por_pk = {d.pk: d for d in contexto["documentos"]}
+    for o in contexto["pendientes"]:
+        o.fuentes = [_fuente(por_pk[f["documento"]], f["campo"]) for f in o.origenes]
+    elegida = _elegir(contexto["pendientes"], parametros.get("obs"))
+    elegida = elegida or next(iter(contexto["pendientes"]), None)
+    datos = [f["dato"] for f in elegida.fuentes if f["dato"]] if elegida else []
+    dato = _elegir(datos, parametros.get("dato")) or next(iter(datos), None)
+    if dato:
+        visor = _visor(por_pk[dato.documento_id], dato)
+    else:
+        legible = next((d for d in contexto["documentos"] if d.paginas), None)
+        visor = _visor(legible) if legible and not elegida else {}
+    return {"elegida": elegida, **visor}
+
+
+def _fuente(documento, clave):
+    campo = next((c for c in documento.definicion["campos"] if c["clave"] == clave), None)
+    dato = next((d for d in documento.datos.all() if d.campo == clave), None)
+    return {"documento": documento, "campo": campo, "dato": dato}
+
+
+def _panel_documento(contexto, parametros):
+    documento = contexto["actual"]
     if documento.estado != Documento.Estado.LISTO:
         return {}
     datos = {d.campo: d for d in documento.datos.all()}
     dato = _elegir(datos.values(), parametros.get("dato"))
-    pagina = dato.pagina if dato else parametros.get("pagina", "1")
-    pagina = int(pagina) if str(pagina).isdecimal() else 1
-    pagina = min(max(pagina, 1), documento.paginas)
     campos = documento.definicion["campos"] if documento.definicion else []
-    with documento.archivo.open("rb") as archivo:
-        hoja = ubicar(archivo.read(), pagina, dato.texto_origen if dato else "")
     return {
         "filas": [{"campo": c, "dato": datos.get(c["clave"])} for c in campos],
         "por_revisar": sum(not d.comprobado for d in datos.values()),
         "sin_encontrar": len(campos) - len(datos),
-        "dato": dato,
-        "pagina": pagina,
-        "hoja": hoja,
+        **_visor(documento, dato, parametros.get("pagina", "")),
     }
+
+
+def _visor(documento, dato=None, pagina=""):
+    numero = dato.pagina if dato else int(pagina) if pagina.isdecimal() else 1
+    numero = min(max(numero, 1), documento.paginas)
+    with documento.archivo.open("rb") as archivo:
+        hoja = ubicar(archivo.read(), numero, dato.texto_origen if dato else "")
+    return {"visto": documento, "dato": dato, "pagina": numero, "hoja": hoja}
+
+
+def _decidir(request, pk, accion):
+    observacion = get_object_or_404(Observacion.objects.select_related("expediente"), pk=pk)
+    quien = " ".join(request.POST.get("quien", "").split())[:80] or request.session.get("quien", "")
+    destino = observacion.expediente.get_absolute_url()
+    try:
+        accion(quien)
+    except DecisionNoValida as e:
+        messages.error(request, str(e))
+        destino += f"?obs={pk}"
+    else:
+        request.session["quien"] = quien
+    return redirect(destino)
+
+
+@require_POST
+def decidir_observacion(request, pk):
+    accion, nota = request.POST.get("accion", ""), request.POST.get("nota", "").strip()
+    return _decidir(request, pk, lambda quien: revision.decidir(pk, accion, quien, nota))
+
+
+@require_POST
+def corregir_observacion(request, pk):
+    documento = request.POST.get("documento", "")
+    origen = {
+        "documento": int(documento) if documento.isdecimal() else 0,
+        "campo": request.POST.get("campo", ""),
+    }
+    valor = request.POST.get("valor", "")
+    return _decidir(request, pk, lambda quien: revision.corregir(pk, origen, valor, quien))
 
 
 @require_GET

@@ -24,6 +24,12 @@ class TipoExpediente(models.Model):
         return next((d for d in self.definicion["documentos"] if d["clave"] == clave), None)
 
 
+def _contar(observaciones):
+    """Cuenta aparte de los documentos, para que un conteo no multiplique al otro."""
+    propias = observaciones.filter(expediente=models.OuterRef("pk")).order_by()
+    return models.Subquery(propias.values("expediente").annotate(n=models.Count("pk")).values("n"))
+
+
 class ExpedienteQuerySet(models.QuerySet):
     def con_avance(self):
         E = Documento.Estado
@@ -34,6 +40,8 @@ class ExpedienteQuerySet(models.QuerySet):
                 total=models.Count("documentos"),
                 listos=models.Count("documentos", filter=models.Q(documentos__estado=E.LISTO)),
                 con_error=models.Count("documentos", filter=models.Q(documentos__estado=E.ERROR)),
+                pendientes=_contar(Observacion.objects.pendientes()),
+                confirmadas=_contar(Observacion.objects.confirmadas()),
             )
             .order_by("-creado")
         )
@@ -134,12 +142,89 @@ class DatoExtraido(models.Model):
     texto_origen = models.TextField()
     comprobado = models.BooleanField(default=False)
     motivo = models.CharField(max_length=200, blank=True, default="")
+    corregido_por = models.CharField(max_length=80, blank=True, default="")
 
     class Meta:
         ordering = ["pk"]
         constraints = [
             models.UniqueConstraint(fields=["documento", "campo"], name="dato_campo_unico")
         ]
+
+
+class ObservacionQuerySet(models.QuerySet):
+    def pendientes(self):
+        return self.filter(vigente=True, estado=Observacion.Estado.PENDIENTE)
+
+    def confirmadas(self):
+        return self.filter(vigente=True, estado=Observacion.Estado.ACEPTADA)
+
+
+class Observacion(models.Model):
+    """Algo que falta o no coincide. La encuentra una regla y la resuelve una persona."""
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente"
+        ACEPTADA = "aceptada", "Confirmada"
+        CORREGIDA = "corregida", "Corregida"
+        DESCARTADA = "descartada", "Descartada"
+
+    class Gravedad(models.IntegerChoices):
+        ALTA = 1, "Importante"
+        MEDIA = 2, "Por confirmar"
+
+    expediente = models.ForeignKey(
+        Expediente, on_delete=models.CASCADE, related_name="observaciones"
+    )
+    regla = models.CharField(max_length=60)
+    # Regla y valores comparados. Si los valores cambian, es otra observación.
+    huella = models.CharField(max_length=64)
+    gravedad = models.PositiveSmallIntegerField(choices=Gravedad)
+    titulo = models.CharField(max_length=200)
+    detalle = models.TextField(blank=True, default="")
+    origenes = models.JSONField(default=list)  # [{"documento": id, "campo": clave}]
+    estado = models.CharField(max_length=10, choices=Estado, default=Estado.PENDIENTE)
+    vigente = models.BooleanField(default=True)  # falso cuando la regla ya no la encuentra
+    creada = models.DateTimeField(auto_now_add=True)
+
+    objects = ObservacionQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["gravedad", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["expediente", "huella"], name="observacion_unica")
+        ]
+
+    def __str__(self):
+        return self.titulo
+
+    @property
+    def pendiente(self):
+        return self.vigente and self.estado == self.Estado.PENDIENTE
+
+    @property
+    def confirmada(self):
+        return self.vigente and self.estado == self.Estado.ACEPTADA
+
+
+class Decision(models.Model):
+    """Historial. Solo se agrega; nunca se modifica."""
+
+    class Accion(models.TextChoices):
+        ACEPTAR = "aceptar", "Confirmó el problema"
+        CORREGIR = "corregir", "Corrigió un dato"
+        DESCARTAR = "descartar", "Descartó la observación"
+        REABRIR = "reabrir", "La volvió a abrir"
+
+    observacion = models.ForeignKey(
+        Observacion, on_delete=models.CASCADE, related_name="decisiones"
+    )
+    accion = models.CharField(max_length=10, choices=Accion)
+    quien = models.CharField(max_length=80)
+    nota = models.TextField(blank=True, default="")
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
 
 
 class LlamadaIA(models.Model):

@@ -10,4 +10,6 @@ urlpatterns = [
     path("expedientes/<int:pk>/agregar/", views.agregar, name="agregar"),
     path("documentos/<int:pk>/paginas/<int:numero>.png", views.pagina_png, name="pagina"),
     path("documentos/<int:pk>/reintentar/", views.reintentar, name="reintentar"),
+    path("observaciones/<int:pk>/decidir/", views.decidir_observacion, name="decidir"),
+    path("observaciones/<int:pk>/corregir/", views.corregir_observacion, name="corregir"),
 ]

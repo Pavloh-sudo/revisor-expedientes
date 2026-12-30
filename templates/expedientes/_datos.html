@@ -1,0 +1,41 @@
+{% load formato %}
+<section class="datos" aria-labelledby="titulo-datos">
+  <h2 id="titulo-datos">{% if actual.estado == "listo" %}{{ actual.nombre_tipo }}{% else %}{{ actual.nombre }}{% endif %}</h2>
+  {% if actual.estado == "listo" %}
+    {% if filas %}
+      <p class="resumen">
+        {% if por_revisar %}{{ por_revisar }} dato{{ por_revisar|pluralize }} por revisar.
+        {% elif sin_encontrar %}{{ sin_encontrar }} dato{{ sin_encontrar|pluralize }} sin encontrar.
+        {% else %}Cada dato se comprobó contra el texto del documento.{% endif %}
+      </p>
+      <ul class="filas" role="list">
+        {% for f in filas %}
+          <li>
+            {% if f.dato %}
+              <a id="dato-{{ f.dato.pk }}" class="fila" href="?doc={{ actual.pk }}&amp;dato={{ f.dato.pk }}"
+                hx-get="?doc={{ actual.pk }}&amp;dato={{ f.dato.pk }}" hx-push-url="true" data-ver-pagina
+                {% if f.dato == dato %}aria-current="true"{% endif %}>
+                <span class="etiqueta">{{ f.campo.nombre }}</span>
+                <span class="valor"><mark>{{ f.dato.valor|como:f.campo.formato }}</mark></span>
+                <span class="origen">{% if f.dato.corregido_por %}Corregido por {{ f.dato.corregido_por }}{% else %}Página {{ f.dato.pagina }}{% endif %}</span>
+                {% if not f.dato.comprobado %}<span class="revisar">Por revisar. {{ f.dato.motivo }}</span>{% endif %}
+              </a>
+            {% else %}
+              <p class="fila"><span class="etiqueta">{{ f.campo.nombre }}</span> <span class="valor tenue">No aparece en el documento</span></p>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Este documento no corresponde a ningún tipo de «{{ expediente.tipo }}», así que no se sacaron datos.</p>
+    {% endif %}
+    <p class="tenue pie">{{ actual.nombre }}, {% if actual.motor == "simulado" %}leído sin IA en modo de ejemplo{% else %}leído con <span translate="no">{{ actual.motor }}</span>{% endif %}</p>
+  {% elif actual.estado == "error" %}
+    <p class="aviso" role="alert">{{ actual.error }}</p>
+  {% else %}
+    <p class="leyendo" role="status">{{ actual.get_estado_display }}…</p>
+  {% endif %}
+  {% if actual.se_puede_reintentar %}
+    <form method="post" action="{% url 'reintentar' actual.pk %}">{% csrf_token %}<button class="boton secundario">Volver a intentar</button></form>
+  {% endif %}
+</section>

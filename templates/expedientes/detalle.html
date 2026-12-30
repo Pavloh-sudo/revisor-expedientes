@@ -3,7 +3,7 @@
 {% block contenido %}
 <div class="encabezado">
   <div>
-    <h1>{{ expediente.nombre }}</h1>
+    <h1 class="viaja" style="view-transition-name: expediente-{{ expediente.pk }}">{{ expediente.nombre }}</h1>
     <p class="tenue">{{ expediente.tipo }}</p>
   </div>
   <details class="agregar">

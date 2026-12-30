@@ -1,6 +1,6 @@
 # Revisor de expedientes
 
-Subes los documentos de un mismo asunto y la aplicación saca sus datos. Cada dato indica de qué página salió y se puede ver resaltado en el documento.
+Subes los documentos de un mismo asunto y la aplicación saca sus datos y avisa qué falta o qué no coincide. Cada dato se puede ver resaltado en la página de donde salió.
 
 Todos los documentos de ejemplo son inventados.
 
@@ -10,9 +10,11 @@ Todos los documentos de ejemplo son inventados.
 - Reconoce seis tipos de documento de un alta de proveedor.
 - Extrae los datos con una salida de estructura fija.
 - Comprueba con código que cada dato esté en la página citada. Si no, lo deja por revisar.
+- Revisa con reglas documentos faltantes, sumas, totales, RFC, nombres, domicilios y vigencias.
+- Una persona confirma, corrige o descarta cada observación, y queda en el historial.
 - Registra modelo, tokens, costo estimado y duración de cada lectura.
 
-Aún no revisa faltantes ni diferencias entre documentos, no responde preguntas y no lee escaneos.
+Aún no responde preguntas, no tiene inicio de sesión y no lee escaneos.
 
 ## Cómo usarlo
 
@@ -48,13 +50,15 @@ flowchart LR
   D --> E[Modelo: tipo y datos]
   E --> F[Código: comprobar cita y valor]
   F --> G[(PostgreSQL)]
+  G --> H[Reglas: qué falta o no coincide]
+  H --> I[Una persona decide]
 ```
 
 El modelo lee e interpreta; el código decide. El modelo no escribe en la base ni ejecuta nada.
 
 | Carpeta | Contenido |
 |---|---|
-| `expedientes/` | Modelos, pantallas, lectura de PDF y comprobación |
+| `expedientes/` | Modelos, pantallas, lectura de PDF, comprobación y reglas |
 | `ia/` | Interfaz común y un archivo por proveedor |
 | `ejemplos/` | Generador de expedientes inventados |
 | `tests/` | Pruebas |

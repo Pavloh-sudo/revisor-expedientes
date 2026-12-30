@@ -1,0 +1,21 @@
+<nav id="documentos" class="documentos" aria-label="Expediente"
+  {% if en_proceso and actual and not actual.en_proceso %}hx-get="?doc={{ actual.pk }}" hx-trigger="every 1s" hx-select="#documentos" hx-target="this" hx-swap="outerHTML"{% endif %}>
+  <ul role="list">
+    <li>
+      <a id="ver-revision" class="ir-revision" href="{{ expediente.get_absolute_url }}" hx-get="{{ expediente.get_absolute_url }}" hx-target="#trabajo" hx-select="unset" hx-push-url="true"
+        {% if not actual %}aria-current="true"{% endif %}>
+        <span class="doc-tipo">Revisión</span>
+        <span class="doc-estado">{% if en_proceso %}{{ listos }} de {{ documentos|length }} leídos{% elif pendientes %}{{ pendientes|length }} por resolver{% elif confirmadas %}{{ confirmadas|length }} problema{{ confirmadas|length|pluralize }} confirmado{{ confirmadas|length|pluralize }}{% else %}Nada pendiente{% endif %}</span>
+      </a>
+    </li>
+    {% for d in documentos %}
+      <li>
+        <a id="doc-{{ d.pk }}" href="?doc={{ d.pk }}" hx-get="?doc={{ d.pk }}" hx-target="#trabajo" hx-select="unset" hx-push-url="true"
+          data-estado="{{ d.estado }}" {% if d == actual %}aria-current="true"{% endif %}>
+          <span class="doc-tipo">{% if d.estado == "listo" %}{{ d.nombre_tipo }}{% else %}{{ d.nombre }}{% endif %}</span>
+          <span class="doc-estado">{% if d.estado == "listo" %}{{ d.paginas }} página{{ d.paginas|pluralize }}{% else %}{{ d.get_estado_display }}{% if d.en_proceso %}…{% endif %}{% endif %}</span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+</nav>

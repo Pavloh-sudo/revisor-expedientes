@@ -3,7 +3,13 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
 from ejemplos.generador import EJEMPLOS
-from expedientes.models import DatoExtraido, Documento, Expediente, TipoExpediente
+from expedientes.models import (
+    DatoExtraido,
+    Documento,
+    Expediente,
+    Observacion,
+    TipoExpediente,
+)
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -82,7 +88,9 @@ def test_elegir_dato_muestra_su_pagina_resaltada(client):
     assert client.get(reverse("pagina", args=[dato.documento_id, 99])).status_code == 404
 
 
-@pytest.mark.parametrize("consulta", ["doc=x", "doc=999&dato=-1", "pagina=abc", "pagina=999"])
+@pytest.mark.parametrize(
+    "consulta", ["doc=x", "doc=999&dato=-1", "doc=1&pagina=abc", "pagina=999", "obs=x&dato=9"]
+)
 def test_parametros_raros_no_rompen(client, consulta):
     client.post(reverse("crear_ejemplo", args=["completo"]))
     assert (
@@ -92,6 +100,66 @@ def test_parametros_raros_no_rompen(client, consulta):
 
 def test_nombre_de_archivo_se_escapa(client):
     enviar(client, pdf(b"%PDF-1.7 roto", "<img src=x onerror=alert(1)>.pdf"))
-    html = client.get(Expediente.objects.get().get_absolute_url()).content.decode()
+    url = f"{Expediente.objects.get().get_absolute_url()}?doc={Documento.objects.get().pk}"
+    html = client.get(url).content.decode()
     assert "<img src=x" not in html
     assert "Volver a intentar" in html
+
+
+def abrir(client, clave):
+    client.post(reverse("crear_ejemplo", args=[clave]))
+    return Expediente.objects.get().get_absolute_url()
+
+
+def test_revision_sin_observaciones(client):
+    assert "Todo coincide" in client.get(abrir(client, "completo")).content.decode()
+
+
+def test_revision_muestra_la_pagina_de_cada_valor(client):
+    url = abrir(client, "total-distinto")
+    r = client.get(url)
+    factura, cotizacion = [f["dato"] for f in r.context["elegida"].fuentes]
+    assert r.context["dato"] == factura
+    assert r.context["hoja"]["cajas"]
+    otra = client.get(url, {"obs": r.context["elegida"].pk, "dato": cotizacion.pk})
+    assert otra.context["visto"].tipo == "cotizacion"
+
+
+def test_descartar_pide_motivo_y_recuerda_el_nombre(client):
+    url = abrir(client, "total-distinto")
+    decidir = reverse("decidir", args=[Observacion.objects.get().pk])
+    r = client.post(decidir, {"accion": "descartar", "quien": "Pablo"}, follow=True)
+    assert "Escribe por qué la descartas" in r.content.decode()
+    assert Observacion.objects.get().pendiente
+
+    client.post(decidir, {"accion": "descartar", "quien": "Pablo", "nota": "Se pactó maniobra"})
+    html = client.get(url).content.decode()
+    assert "Todo resuelto" in html
+    assert "Se pactó maniobra" in html
+    client.post(decidir, {"accion": "reabrir"})
+    assert Observacion.objects.get().decisiones.last().quien == "Pablo"
+
+
+def test_corregir_desde_la_pantalla(client):
+    url = abrir(client, "rfc-distinto")
+    rfc = Observacion.objects.get(regla="rfc:factura")
+    datos = {**rfc.origenes[0], "valor": "SCA180312QX4", "quien": "Pablo"}
+    client.post(reverse("corregir", args=[rfc.pk]), datos)
+    r = client.get(url)
+    assert len(r.context["pendientes"]) == 1
+    assert "SCA180312QX9 → SCA180312QX4" in r.content.decode()
+
+
+def test_lista_dice_cuantas_faltan(client):
+    abrir(client, "incompleto")
+    assert "2 por resolver" in client.get(reverse("lista")).content.decode()
+
+
+def test_un_problema_confirmado_no_se_muestra_como_resuelto(client):
+    url = abrir(client, "total-distinto")
+    decidir = reverse("decidir", args=[Observacion.objects.get().pk])
+    client.post(decidir, {"accion": "aceptar", "quien": "Pablo"})
+    for pagina in (url, reverse("lista")):
+        html = client.get(pagina).content.decode()
+        assert "1 problema confirmado" in html
+        assert "Nada pendiente" not in html

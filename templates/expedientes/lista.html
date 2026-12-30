@@ -9,13 +9,15 @@
     {% for e in expedientes %}
       <li>
         <a class="expediente" href="{{ e.get_absolute_url }}">
-          <span class="expediente-nombre">{{ e.nombre }}</span>
+          <span class="expediente-nombre viaja" style="view-transition-name: expediente-{{ e.pk }}">{{ e.nombre }}</span>
           <span class="tenue">{{ e.tipo }}</span>
           <span class="pestanas" aria-hidden="true">{% for d in e.documentos.all %}<i data-estado="{{ d.estado }}"></i>{% endfor %}</span>
           <span class="avance">
             {% if e.con_error %}{{ e.con_error }} con error
-            {% elif e.listos == e.total %}{{ e.total }} documento{{ e.total|pluralize }}
-            {% else %}{{ e.listos }} de {{ e.total }} listos{% endif %}
+            {% elif e.listos != e.total %}{{ e.listos }} de {{ e.total }} leídos
+            {% elif e.pendientes %}<strong>{{ e.pendientes }} por resolver</strong>
+            {% elif e.confirmadas %}<strong>{{ e.confirmadas }} problema{{ e.confirmadas|pluralize }} confirmado{{ e.confirmadas|pluralize }}</strong>
+            {% else %}Nada pendiente{% endif %}
           </span>
           <time class="tenue" datetime="{{ e.creado|date:'c' }}">{{ e.creado|date:"j M Y, H:i"|lower }}</time>
         </a>

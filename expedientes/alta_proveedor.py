@@ -70,5 +70,58 @@ ALTA_PROVEEDOR = {
             domicilio=("Domicilio", "texto"),
             fecha=("Fecha de emisión", "fecha"),
         ),
-    ]
+    ],
+    # Los campos se escriben documento.campo. En `iguales`, el primero que exista es la referencia.
+    "reglas": [
+        {
+            "clave": "suma-cotizacion",
+            "tipo": "suma",
+            "partes": ["cotizacion.subtotal", "cotizacion.iva"],
+            "total": "cotizacion.total",
+        },
+        {
+            "clave": "suma-factura",
+            "tipo": "suma",
+            "partes": ["factura.subtotal", "factura.iva"],
+            "total": "factura.total",
+        },
+        {
+            "clave": "total",
+            "tipo": "iguales",
+            "campos": ["cotizacion.total", "factura.total", "contrato.monto"],
+        },
+        {
+            "clave": "rfc",
+            "tipo": "iguales",
+            "campos": ["constancia_fiscal.rfc", "contrato.rfc", "factura.rfc"],
+        },
+        {
+            "clave": "proveedor",
+            "tipo": "iguales",
+            "campos": [
+                "constancia_fiscal.proveedor",
+                "contrato.proveedor",
+                "cotizacion.proveedor",
+                "factura.proveedor",
+            ],
+        },
+        {
+            "clave": "representante",
+            "tipo": "iguales",
+            "campos": ["identificacion.nombre", "contrato.representante"],
+        },
+        {
+            "clave": "domicilio",
+            "tipo": "iguales",
+            "campos": ["constancia_fiscal.domicilio", "comprobante_domicilio.domicilio"],
+        },
+        {"clave": "identificacion-vigente", "tipo": "vigente", "campo": "identificacion.vigencia"},
+        {"clave": "contrato-vigente", "tipo": "vigente", "campo": "contrato.fecha_fin"},
+        {
+            "clave": "cotizacion-vigente",
+            "tipo": "vigente",
+            "campo": "cotizacion.vigencia",
+            "al": "factura.fecha",
+        },
+    ],
 }

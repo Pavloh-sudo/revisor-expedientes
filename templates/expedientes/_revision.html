@@ -1,0 +1,47 @@
+{% load formato %}
+<section class="datos" aria-labelledby="titulo-datos">
+  {% if en_proceso %}
+    <h2 id="titulo-datos">Leyendo los documentos</h2>
+    <p class="resumen" role="status">{{ listos }} de {{ documentos|length }} listos. La revisión empieza al terminar.</p>
+    <progress max="{{ documentos|length }}" value="{{ listos }}" aria-labelledby="titulo-datos"></progress>
+  {% else %}
+    <h2 id="titulo-datos">{% if pendientes %}{{ pendientes|length }} observaci{{ pendientes|pluralize:"ón,ones" }} por resolver{% elif confirmadas %}{{ confirmadas|length }} problema{{ confirmadas|length|pluralize }} confirmado{{ confirmadas|length|pluralize }}{% elif resueltas %}Todo resuelto{% else %}Todo coincide{% endif %}</h2>
+    <p class="resumen">
+      {% if pendientes %}Elige una para ver de dónde sale. Tú decides; nada se aprueba solo.
+      {% elif confirmadas %}Hay que corregirlo con el proveedor antes de seguir.
+      {% elif resueltas %}Ya decidiste cada observación. El historial está abajo.
+      {% else %}Están los documentos esperados y sus datos coinciden entre sí.{% endif %}
+    </p>
+    {% if pendientes %}
+      <ul class="observaciones" role="list">
+        {% for o in pendientes %}
+          <li class="observacion" data-gravedad="{{ o.gravedad }}" {% if o == elegida %}data-elegida{% endif %}>
+            <h3><a id="obs-{{ o.pk }}" href="?obs={{ o.pk }}" hx-get="?obs={{ o.pk }}" hx-push-url="true" {% if o == elegida %}aria-current="true"{% endif %}>{{ o.titulo }}</a></h3>
+            <p class="gravedad">{{ o.get_gravedad_display }}</p>
+            {% if o == elegida %}{% include "expedientes/_decidir.html" %}{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% if resueltas %}
+      <details class="historial" {% if not pendientes %}open{% endif %}>
+        <summary>Historial ({{ resueltas|length }})</summary>
+        <ul role="list">
+          {% for o in resueltas %}
+            <li>
+              <h3>{{ o.titulo }}</h3>
+              {% for d in o.decisiones.all %}
+                <p><strong>{{ d.quien }}</strong>: {{ d.get_accion_display|lower }}, <time datetime="{{ d.creada|date:'c' }}">{{ d.creada|date:"j M, H:i"|lower }}</time>.{% if d.nota %} <span class="nota">{{ d.nota }}</span>{% endif %}</p>
+              {% endfor %}
+              {% if o.vigente %}
+                <form method="post" action="{% url 'decidir' o.pk %}">{% csrf_token %}
+                  <button class="enlace" name="accion" value="reabrir">Volver a abrir</button>
+                </form>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </details>
+    {% endif %}
+  {% endif %}
+</section>

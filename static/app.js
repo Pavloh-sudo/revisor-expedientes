@@ -14,6 +14,12 @@ function mostrarElegido() {
 }
 mostrarElegido();
 
+// Descartar pide un motivo antes de enviar.
+document.addEventListener("click", (e) => {
+  const boton = e.target.closest(".decidir button");
+  if (boton) boton.form.nota.required = "pideMotivo" in boton.dataset;
+});
+
 let irAPagina = false;
 document.addEventListener("click", (e) => {
   irAPagina = Boolean(e.target.closest("[data-ver-pagina]"));

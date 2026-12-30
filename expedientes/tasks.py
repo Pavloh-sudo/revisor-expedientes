@@ -10,6 +10,7 @@ from ia import ErrorIA, ErrorTemporal, obtener_motor
 from .comprobacion import comprobar, copiar_del_documento
 from .lectura import PdfNoLegible, leer_paginas
 from .models import DatoExtraido, Documento, Fragmento, LlamadaIA
+from .revision import revisar
 
 log = logging.getLogger(__name__)
 ESPERAS = [5, 20, 60, 120]
@@ -40,6 +41,7 @@ def procesar_documento(self, documento_id):
     except Exception:
         documento.marcar(Documento.Estado.ERROR, "Ocurrió un error inesperado al leerlo.")
         raise
+    revisar(documento.expediente_id)
     log.info("documento %s: %s", documento_id, documento.estado)
 
 
