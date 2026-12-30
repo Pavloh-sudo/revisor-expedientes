@@ -19,9 +19,34 @@
     <p class="motor">
       {% if motor_ia == "simulado" %}Modo de ejemplo, sin IA{% else %}Lee con <span translate="no">{{ motor_ia }}</span>{% endif %}
     </p>
+    <button class="enlace" type="button" command="show-modal" commandfor="ayuda" data-atajo="?">Ayuda</button>
   </header>
+  <dialog id="ayuda" class="confirmar ayuda" aria-labelledby="ayuda-titulo">
+    <h2 id="ayuda-titulo">Cómo se usa</h2>
+    <ol>
+      <li><strong>Sube los PDF</strong> de un proveedor, o crea un expediente de ejemplo.</li>
+      <li><strong>Espera la lectura.</strong> Se sacan los datos y se comprueba que cada uno esté en su página.</li>
+      <li><strong>Resuelve las observaciones.</strong> Confirma el problema, corrige el dato o descártalo con un motivo.</li>
+    </ol>
+    <h3>Atajos de teclado</h3>
+    <dl class="atajos">
+      <div><dt><kbd>/</kbd></dt><dd>Buscar un expediente</dd></div>
+      <div><dt><kbd>n</kbd></dt><dd>Nuevo expediente</dd></div>
+      <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Siguiente o anterior</dd></div>
+      <div><dt><kbd>r</kbd></dt><dd>Volver a la revisión</dd></div>
+      <div><dt><kbd>?</kbd></dt><dd>Abrir esta ayuda</dd></div>
+    </dl>
+    <label class="opcion"><input type="checkbox" id="usar-atajos" checked> Usar atajos de una tecla</label>
+    <button class="boton" type="button" command="close" commandfor="ayuda" autofocus>Entendido</button>
+  </dialog>
   <main id="contenido" tabindex="-1">
-    <div class="avisos">
+    <div class="avisos" id="avisos">
+      <template id="sin-conexion">
+        <div class="aviso-flotante" data-nivel="error" role="alert">
+          <p>No se pudo cargar. Revisa tu conexión y vuelve a intentarlo.</p>
+          <button class="cerrar" type="button" data-cerrar aria-label="Cerrar aviso">×</button>
+        </div>
+      </template>
       {% for m in messages %}
         <div class="aviso-flotante" data-nivel="{{ m.level_tag }}" role="{% if m.level_tag == 'error' %}alert{% else %}status{% endif %}">
           <p>{{ m }}</p>

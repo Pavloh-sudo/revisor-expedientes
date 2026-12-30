@@ -4,7 +4,7 @@
 <a class="regresar" href="{% url 'lista' %}"><span aria-hidden="true">←</span> Expedientes</a>
 <h1>Nuevo expediente</h1>
 <div class="dos">
-  <form class="formulario" method="post" enctype="multipart/form-data" novalidate>
+  <form class="formulario" method="post" enctype="multipart/form-data">
     {% csrf_token %}
     <div class="campo">
       <label for="id_nombre">{{ form.nombre.label }}</label>
@@ -21,7 +21,8 @@
       {% include "expedientes/_soltar.html" with campo=form.archivos %}
       {% for e in form.archivos.errors %}<p class="falla" id="id_archivos_error">{{ e }}</p>{% endfor %}
     </div>
-    <button class="boton">Subir y leer</button>
+    {% if motor_ia != "simulado" %}<p class="nota-privacidad"><strong>Usa solo documentos inventados.</strong> El texto se envía a Google para leerlo.</p>{% endif %}
+    <button class="boton" data-ocupado="Subiendo…">Subir y leer</button>
   </form>
   <aside>
     <h2>¿No tienes documentos a la mano?</h2>

@@ -31,6 +31,15 @@ def _contar(observaciones):
 
 
 class ExpedienteQuerySet(models.QuerySet):
+    # Cada expediente cae en un solo grupo: lo primero que necesita atención.
+    GRUPOS = {
+        "leyendo": "Leyendo",
+        "error": "Con error",
+        "resolver": "Por resolver",
+        "problema": "Con problemas",
+        "listo": "Nada pendiente",
+    }
+
     def con_avance(self):
         E = Documento.Estado
         # Al agrupar, Django no aplica el orden de Meta: hay que pedirlo aquí.
@@ -42,6 +51,18 @@ class ExpedienteQuerySet(models.QuerySet):
                 con_error=models.Count("documentos", filter=models.Q(documentos__estado=E.ERROR)),
                 pendientes=_contar(Observacion.objects.pendientes()),
                 confirmadas=_contar(Observacion.objects.confirmadas()),
+            )
+            .annotate(
+                grupo=models.Case(
+                    models.When(
+                        total__gt=models.F("listos") + models.F("con_error"),
+                        then=models.Value("leyendo"),
+                    ),
+                    models.When(con_error__gt=0, then=models.Value("error")),
+                    models.When(pendientes__gt=0, then=models.Value("resolver")),
+                    models.When(confirmadas__gt=0, then=models.Value("problema")),
+                    default=models.Value("listo"),
+                )
             )
             .order_by("-creado")
         )

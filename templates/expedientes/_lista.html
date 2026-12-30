@@ -1,0 +1,33 @@
+{% url 'lista' as inicio %}
+<div id="lista" {% if en_proceso %}hx-get="{{ inicio }}?q={{ busca|urlencode }}&amp;ver={{ ver|urlencode }}" hx-trigger="every 2s" hx-target="this" hx-swap="outerHTML"{% endif %}>
+  <input id="ver" type="hidden" name="ver" value="{{ ver }}">
+  <nav class="filtros" aria-label="Filtrar expedientes" hx-target="#lista" hx-swap="outerHTML transition:true" hx-replace-url="true">
+    <a id="filtro-todos" href="{{ inicio }}?q={{ busca|urlencode }}" hx-get="{{ inicio }}?q={{ busca|urlencode }}" {% if not ver %}aria-current="true"{% endif %}>Todos <span>{{ total }}</span></a>
+    {% for g in grupos %}
+      <a id="filtro-{{ g.clave }}" data-grupo="{{ g.clave }}" href="{{ inicio }}?ver={{ g.clave }}&amp;q={{ busca|urlencode }}" hx-get="{{ inicio }}?ver={{ g.clave }}&amp;q={{ busca|urlencode }}" {% if ver == g.clave %}aria-current="true"{% endif %}>{{ g.nombre }} <span>{{ g.cuantos }}</span></a>
+    {% endfor %}
+  </nav>
+  <p class="oculto" role="status">{{ expedientes|length }} expediente{{ expedientes|length|pluralize }}</p>
+  <ul class="lista" role="list">
+    {% for e in expedientes %}
+      <li style="view-transition-name: fila-{{ e.pk }}">
+        <a class="expediente" id="expediente-{{ e.pk }}" href="{{ e.get_absolute_url }}">
+          <span class="expediente-nombre viaja" style="view-transition-name: expediente-{{ e.pk }}">{{ e.nombre }}</span>
+          <span class="tenue">{{ e.tipo }}</span>
+          <span class="pestanas" aria-hidden="true">{% for d in e.documentos.all %}<i data-estado="{{ d.estado }}" data-doc="{{ d.pk }}"></i>{% endfor %}</span>
+          <span class="avance" data-grupo="{{ e.grupo }}">
+            {% if e.grupo == "leyendo" %}{{ e.listos }} de {{ e.total }} leídos
+            {% elif e.grupo == "error" %}{{ e.con_error }} con error
+            {% elif e.grupo == "resolver" %}{{ e.pendientes }} por resolver
+            {% elif e.grupo == "problema" %}{{ e.confirmadas }} problema{{ e.confirmadas|pluralize }} confirmado{{ e.confirmadas|pluralize }}
+            {% else %}Nada pendiente{% endif %}
+          </span>
+          <time class="tenue" datetime="{{ e.creado|date:'c' }}">{{ e.creado|date:"j M Y, H:i"|lower }}</time>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+  {% if not expedientes %}
+    <p class="sin-resultados">Ningún expediente coincide. <a class="enlace" href="{{ inicio }}">Ver todos</a></p>
+  {% endif %}
+</div>

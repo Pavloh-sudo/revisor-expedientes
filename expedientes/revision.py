@@ -3,7 +3,6 @@
 import hashlib
 import json
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -11,7 +10,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
-from .comprobacion import RFC, importes
+from .comprobacion import RFC, importes, sin_acentos
 from .models import DatoExtraido, Decision, Documento, Expediente, Observacion
 from .templatetags.formato import como
 
@@ -36,8 +35,7 @@ class Valor:
             return Decimal(self.texto).normalize()
         if self.campo["formato"] == "fecha":
             return date.fromisoformat(self.texto)
-        letras = unicodedata.normalize("NFKD", self.texto).casefold()
-        letras = "".join(c for c in letras if not unicodedata.combining(c)).replace(".", "")
+        letras = sin_acentos(self.texto).replace(".", "")
         return " ".join(re.sub(r"[^\w&]+", " ", letras).split())
 
     def __str__(self):

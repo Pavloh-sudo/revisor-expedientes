@@ -2,28 +2,15 @@
 {% block contenido %}
 <div class="encabezado">
   <h1>Expedientes</h1>
-  <a class="boton" href="{% url 'nuevo' %}">Nuevo expediente</a>
+  <a class="boton" href="{% url 'nuevo' %}" data-atajo="n">Nuevo expediente</a>
 </div>
-{% if expedientes %}
-  <ul class="lista" role="list">
-    {% for e in expedientes %}
-      <li>
-        <a class="expediente" href="{{ e.get_absolute_url }}">
-          <span class="expediente-nombre viaja" style="view-transition-name: expediente-{{ e.pk }}">{{ e.nombre }}</span>
-          <span class="tenue">{{ e.tipo }}</span>
-          <span class="pestanas" aria-hidden="true">{% for d in e.documentos.all %}<i data-estado="{{ d.estado }}"></i>{% endfor %}</span>
-          <span class="avance">
-            {% if e.con_error %}{{ e.con_error }} con error
-            {% elif e.listos != e.total %}{{ e.listos }} de {{ e.total }} leídos
-            {% elif e.pendientes %}<strong>{{ e.pendientes }} por resolver</strong>
-            {% elif e.confirmadas %}<strong>{{ e.confirmadas }} problema{{ e.confirmadas|pluralize }} confirmado{{ e.confirmadas|pluralize }}</strong>
-            {% else %}Nada pendiente{% endif %}
-          </span>
-          <time class="tenue" datetime="{{ e.creado|date:'c' }}">{{ e.creado|date:"j M Y, H:i"|lower }}</time>
-        </a>
-      </li>
-    {% endfor %}
-  </ul>
+{% if hay %}
+  <form class="buscar" role="search" action="{% url 'lista' %}" hx-get="{% url 'lista' %}" hx-target="#lista" hx-swap="outerHTML transition:true"
+    hx-trigger="input changed delay:250ms from:#buscar, submit" hx-replace-url="true" hx-include="#ver">
+    <label class="oculto" for="buscar">Buscar por nombre</label>
+    <input id="buscar" type="search" name="q" value="{{ busca }}" placeholder="Buscar por nombre" autocomplete="off" data-atajo="/">
+  </form>
+  {% include "expedientes/_lista.html" %}
 {% else %}
   <section class="vacio" aria-labelledby="empieza">
     <h2 id="empieza">Empieza con un ejemplo</h2>

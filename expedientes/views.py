@@ -1,3 +1,5 @@
+from collections import Counter
+
 from django.contrib import messages
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -9,6 +11,7 @@ from django.views.decorators.vary import vary_on_headers
 from ejemplos.generador import EJEMPLOS, generar
 
 from . import revision
+from .comprobacion import sin_acentos
 from .forms import AgregarForm, ExpedienteForm
 from .lectura import PdfNoLegible, dibujar_pagina, ubicar
 from .models import Decision, Documento, Expediente, Observacion, TipoExpediente
@@ -23,13 +26,29 @@ def _agregar(expediente, archivos):
 
 
 @require_GET
+@vary_on_headers("HX-Request")
 def lista(request):
-    expedientes = Expediente.objects.con_avance().prefetch_related("documentos")
-    return render(
-        request,
-        "expedientes/lista.html",
-        {"expedientes": expedientes, "ejemplos": EJEMPLOS.values()},
-    )
+    todos = list(Expediente.objects.con_avance().prefetch_related("documentos"))
+    busca, ver = request.GET.get("q", "").strip(), request.GET.get("ver", "")
+    hallados = [e for e in todos if sin_acentos(busca) in sin_acentos(e.nombre)]
+    cuantos = Counter(e.grupo for e in hallados)
+    grupos = [
+        {"clave": clave, "nombre": nombre, "cuantos": cuantos[clave]}
+        for clave, nombre in Expediente.objects.all().GRUPOS.items()
+        if cuantos[clave] or clave == ver
+    ]
+    contexto = {
+        "expedientes": [e for e in hallados if ver in ("", e.grupo)],
+        "hay": bool(todos),
+        "total": len(hallados),
+        "grupos": grupos,
+        "ver": ver,
+        "busca": busca,
+        "en_proceso": any(e.grupo == "leyendo" for e in todos),
+        "ejemplos": EJEMPLOS.values(),
+    }
+    plantilla = "_lista" if request.htmx else "lista"
+    return render(request, f"expedientes/{plantilla}.html", contexto)
 
 
 def nuevo(request):
@@ -100,6 +119,7 @@ def detalle(request, pk):
         "quien": request.session.get("quien", ""),
     }
     panel = _panel_documento if actual else _panel_revision
+    contexto["dudosos"] = {f["documento"] for o in contexto["pendientes"] for f in o.origenes}
     contexto |= panel(contexto, request.GET)
     plantilla = "_trabajo" if request.htmx else "detalle"
     return render(request, f"expedientes/{plantilla}.html", contexto)

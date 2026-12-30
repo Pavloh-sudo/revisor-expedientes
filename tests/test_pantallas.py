@@ -203,3 +203,23 @@ def test_no_quita_el_unico_documento(client):
 def test_eliminar_solo_por_post(client):
     abrir(client, "completo")
     assert client.get(reverse("eliminar", args=[Expediente.objects.get().pk])).status_code == 405
+
+
+def test_filtra_y_busca_sin_acentos(client):
+    for clave in ("completo", "total-distinto"):
+        client.post(reverse("crear_ejemplo", args=[clave]))
+    lista = reverse("lista")
+    assert len(client.get(lista).context["expedientes"]) == 2
+    assert [e.nombre for e in client.get(lista, {"ver": "resolver"}).context["expedientes"]] == [
+        "Rótulos El Faro del Bajío"
+    ]
+    assert len(client.get(lista, {"q": "rotulos"}).context["expedientes"]) == 1
+    vacia = client.get(lista, {"q": "nada de esto", "ver": "<b>"}).content.decode()
+    assert "Ningún expediente coincide" in vacia
+    assert "<b>" not in vacia
+
+
+def test_marca_los_documentos_por_resolver(client):
+    r = client.get(abrir(client, "total-distinto"))
+    por_pk = {d.pk: d.tipo for d in r.context["documentos"]}
+    assert {por_pk[pk] for pk in r.context["dudosos"]} == {"factura", "cotizacion"}

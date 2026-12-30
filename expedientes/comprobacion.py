@@ -80,3 +80,8 @@ def comprobar(formato, valor, texto_origen, texto_pagina):
             return "No tiene la forma de un RFC."
         coincide = normalizar(valor) in normalizar(texto_origen)
     return "" if coincide else "El valor no coincide con el texto citado."
+
+
+def sin_acentos(texto):
+    letras = unicodedata.normalize("NFKD", texto).casefold()
+    return "".join(c for c in letras if not unicodedata.combining(c))
