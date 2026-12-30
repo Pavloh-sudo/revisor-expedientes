@@ -1,5 +1,6 @@
 from collections import Counter
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -12,11 +13,27 @@ from ejemplos.generador import EJEMPLOS, generar
 
 from . import revision
 from .comprobacion import sin_acentos
+from .cuentas import LimiteDeInvitado, revisar_limite
 from .forms import AgregarForm, ExpedienteForm
 from .lectura import PdfNoLegible, dibujar_pagina, ubicar
-from .models import Decision, Documento, Expediente, Observacion, TipoExpediente
+from .models import (
+    Decision,
+    Documento,
+    Expediente,
+    Observacion,
+    TipoExpediente,
+    borrar_archivos,
+)
 from .revision import DecisionNoValida
 from .tasks import procesar_documento
+
+
+@transaction.atomic
+def _crear(cuenta, nombre, tipo, archivos):
+    revisar_limite(cuenta, len(archivos))
+    expediente = Expediente.objects.create(dueno=cuenta, nombre=nombre, tipo=tipo)
+    _agregar(expediente, archivos)
+    return expediente
 
 
 def _agregar(expediente, archivos):
@@ -28,7 +45,7 @@ def _agregar(expediente, archivos):
 @require_GET
 @vary_on_headers("HX-Request")
 def lista(request):
-    todos = list(Expediente.objects.con_avance().prefetch_related("documentos"))
+    todos = list(Expediente.objects.de(request.user).con_avance().prefetch_related("documentos"))
     busca, ver = request.GET.get("q", "").strip(), request.GET.get("ver", "")
     hallados = [e for e in todos if sin_acentos(busca) in sin_acentos(e.nombre)]
     cuantos = Counter(e.grupo for e in hallados)
@@ -52,14 +69,21 @@ def lista(request):
 
 
 def nuevo(request):
-    form = ExpedienteForm(request.POST or None, request.FILES or None)
+    form = ExpedienteForm(
+        request.POST or None, request.FILES or None, invitado=request.user.invitado
+    )
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            expediente = Expediente.objects.create(
-                nombre=form.cleaned_data["nombre"], tipo=form.cleaned_data["tipo"]
+        try:
+            return redirect(
+                _crear(
+                    request.user,
+                    form.cleaned_data["nombre"],
+                    form.cleaned_data["tipo"],
+                    form.cleaned_data["archivos"],
+                )
             )
-            _agregar(expediente, form.cleaned_data["archivos"])
-        return redirect(expediente)
+        except LimiteDeInvitado as e:
+            form.add_error(None, str(e))
     return render(
         request,
         "expedientes/nuevo.html",
@@ -74,22 +98,28 @@ def crear_ejemplo(request, clave):
         raise Http404
     ejemplo = EJEMPLOS[clave]
     archivos = [ContentFile(pdf, name=nombre) for nombre, pdf in generar(ejemplo).items()]
-    with transaction.atomic():
-        tipo = TipoExpediente.objects.get(clave="alta-proveedor")
-        expediente = Expediente.objects.create(nombre=ejemplo.nombre, tipo=tipo)
-        _agregar(expediente, archivos)
-    return redirect(expediente)
+    tipo = TipoExpediente.objects.get(clave="alta-proveedor")
+    try:
+        return redirect(_crear(request.user, ejemplo.nombre, tipo, archivos))
+    except LimiteDeInvitado as e:
+        messages.error(request, str(e))
+        return redirect("lista")
 
 
 @require_POST
 def agregar(request, pk):
-    expediente = get_object_or_404(Expediente, pk=pk)
-    form = AgregarForm(request.POST, request.FILES)
+    expediente = get_object_or_404(Expediente.objects.de(request.user), pk=pk)
+    form = AgregarForm(request.POST, request.FILES, invitado=request.user.invitado)
     if form.is_valid():
-        with transaction.atomic():
-            _agregar(expediente, form.cleaned_data["archivos"])
+        try:
+            revisar_limite(request.user, len(form.cleaned_data["archivos"]))
+        except LimiteDeInvitado as e:
+            messages.error(request, str(e))
+        else:
+            with transaction.atomic():
+                _agregar(expediente, form.cleaned_data["archivos"])
     else:
-        for error in form.errors["archivos"]:
+        for error in (e for errores in form.errors.values() for e in errores):
             messages.error(request, error)
     return redirect(expediente)
 
@@ -99,7 +129,9 @@ def agregar(request, pk):
 @vary_on_headers("HX-Request")
 def detalle(request, pk):
     """Con `doc` muestra los datos de un documento; sin él, la revisión del expediente."""
-    expediente = get_object_or_404(Expediente.objects.select_related("tipo"), pk=pk)
+    expediente = get_object_or_404(
+        Expediente.objects.de(request.user).select_related("tipo"), pk=pk
+    )
     documentos = list(expediente.documentos.prefetch_related("datos"))
     if not documentos:
         raise Http404
@@ -116,7 +148,7 @@ def detalle(request, pk):
         "pendientes": [o for o in observaciones if o.pendiente],
         "confirmadas": [o for o in observaciones if o.confirmada],
         "resueltas": [o for o in observaciones if not o.pendiente and o.decisiones.all()],
-        "quien": request.session.get("quien", ""),
+        "quien": request.user.get_full_name(),
     }
     panel = _panel_documento if actual else _panel_revision
     contexto["dudosos"] = {f["documento"] for o in contexto["pendientes"] for f in o.origenes}
@@ -192,8 +224,12 @@ HECHO = {
 
 
 def _decidir(request, pk, nombre, accion):
-    observacion = get_object_or_404(Observacion.objects.select_related("expediente"), pk=pk)
-    quien = " ".join(request.POST.get("quien", "").split())[:80] or request.session.get("quien", "")
+    observacion = get_object_or_404(
+        Observacion.objects.select_related("expediente"), pk=pk, expediente__dueno=request.user
+    )
+    cuenta = request.user
+    # Quien entró con su cuenta firma con ella. El nombre solo se pide si la cuenta no lo tiene.
+    quien = cuenta.get_full_name() or " ".join(request.POST.get("quien", "").split())[:80]
     destino = observacion.expediente.get_absolute_url()
     try:
         accion(quien)
@@ -201,7 +237,9 @@ def _decidir(request, pk, nombre, accion):
         messages.error(request, str(e))
         destino += f"?obs={pk}"
     else:
-        request.session["quien"] = quien
+        if not cuenta.get_full_name():
+            cuenta.first_name = quien
+            cuenta.save(update_fields=["first_name"])
         # La etiqueta lleva la observación que el aviso ofrece deshacer.
         deshacer = "" if nombre == Decision.Accion.REABRIR else str(pk)
         messages.success(request, HECHO[nombre], extra_tags=deshacer)
@@ -232,7 +270,7 @@ def corregir_observacion(request, pk):
 
 @require_GET
 def pagina_png(request, pk, numero):
-    documento = get_object_or_404(Documento, pk=pk)
+    documento = get_object_or_404(Documento, pk=pk, expediente__dueno=request.user)
     escala = 0.5 if "chica" in request.GET else 2
     try:
         with documento.archivo.open("rb") as archivo:
@@ -248,24 +286,23 @@ def pagina_png(request, pk, numero):
 def reintentar(request, pk):
     with transaction.atomic():
         documento = get_object_or_404(
-            Documento.objects.select_for_update(of=("self",)).select_related("expediente"), pk=pk
+            Documento.objects.select_for_update(of=("self",)).select_related("expediente"),
+            pk=pk,
+            expediente__dueno=request.user,
         )
-        if documento.se_puede_reintentar:
+        if request.user.invitado and request.user.llamadas.count() >= settings.INVITADO_LLAMADAS:
+            messages.error(request, "Ya usaste todo lo que incluye la prueba como invitado.")
+        elif documento.se_puede_reintentar:
             documento.marcar(Documento.Estado.PENDIENTE)
             transaction.on_commit(lambda: procesar_documento.delay(pk))
     return redirect(f"{documento.expediente.get_absolute_url()}?doc={pk}")
 
 
-def _borrar_archivos(documentos):
-    archivos = [d.archivo for d in documentos]
-    transaction.on_commit(lambda: [a.storage.delete(a.name) for a in archivos])
-
-
 @require_POST
 @transaction.atomic
 def eliminar(request, pk):
-    expediente = get_object_or_404(Expediente.objects.select_for_update(), pk=pk)
-    _borrar_archivos(expediente.documentos.all())
+    expediente = get_object_or_404(Expediente.objects.de(request.user).select_for_update(), pk=pk)
+    borrar_archivos(expediente.documentos.all())
     expediente.delete()
     messages.success(request, f"Eliminaste «{expediente.nombre}».")
     return redirect("lista")
@@ -274,12 +311,12 @@ def eliminar(request, pk):
 @require_POST
 @transaction.atomic
 def quitar(request, pk):
-    documento = get_object_or_404(Documento, pk=pk)
+    documento = get_object_or_404(Documento, pk=pk, expediente__dueno=request.user)
     expediente = Expediente.objects.select_for_update().get(pk=documento.expediente_id)
     if expediente.documentos.count() == 1:
         messages.error(request, "Es el único documento. Agrega otro antes de quitarlo.")
         return redirect(f"{expediente.get_absolute_url()}?doc={pk}")
-    _borrar_archivos([documento])
+    borrar_archivos([documento])
     documento.delete()
     revision.revisar(expediente.pk)
     messages.success(request, f"Quitaste {documento.nombre}.")

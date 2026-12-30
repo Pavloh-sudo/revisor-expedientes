@@ -12,6 +12,7 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
 INSTALLED_APPS = [
+    "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.humanize",
     "django.contrib.messages",
@@ -27,9 +28,24 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
+    "expedientes.cuentas.sesion_vencida",
+    # Toda pantalla pide sesión, salvo las marcadas con login_not_required.
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",
+]
+AUTH_USER_MODEL = "expedientes.Cuenta"
+LOGIN_URL = "/entrar/"
+LOGIN_REDIRECT_URL = "/"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": f"django.contrib.auth.password_validation.{v}"}
+    for v in (
+        "MinimumLengthValidator",
+        "CommonPasswordValidator",
+        "UserAttributeSimilarityValidator",
+    )
 ]
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -41,6 +57,7 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "expedientes.contexto.motor",
             ]
@@ -71,18 +88,34 @@ WHITENOISE_USE_FINDERS = DEBUG
 # Los PDF no se publican por URL: solo se ven como imagen desde el expediente.
 MEDIA_ROOT = os.environ.get("MEDIA_ROOT", BASE_DIR / "media")
 
-CELERY_BROKER_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}
+}
+
+CELERY_BROKER_URL = REDIS_URL
 CELERY_TASK_IGNORE_RESULT = True
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_TIME_LIMIT = 180
 # Las preguntas tienen su propio trabajador: leer muchos PDF no las hace esperar.
 CELERY_TASK_ROUTES = {"expedientes.tasks.responder_pregunta": {"queue": "preguntas"}}
+CELERY_BEAT_SCHEDULE = {
+    "borrar-invitados": {"task": "expedientes.tasks.borrar_invitados", "schedule": 3600}
+}
+CELERY_BEAT_SCHEDULE_FILENAME = "/tmp/celerybeat"
 
 # Límites de carga
 MAX_MB_POR_PDF = 10
 MAX_PAGINAS_POR_PDF = 40
 MAX_PDF_POR_ENVIO = 20
+
+# Invitados: entran sin registro, con tope y con fecha de borrado
+INVITADO_HORAS = 24
+INVITADO_DOCUMENTOS = 40
+INVITADO_LLAMADAS = 150
+INVITADOS_POR_HORA = 10  # por dirección
+DETRAS_DE_PROXY = os.environ.get("DETRAS_DE_PROXY") == "1"
 
 # IA: sin llave se usa el motor simulado
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()

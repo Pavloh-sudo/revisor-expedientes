@@ -16,10 +16,23 @@
   <a class="saltar" href="#contenido">Ir al contenido</a>
   <header class="barra">
     <a class="marca" href="{% url 'lista' %}">Revisor de expedientes</a>
+    {% if user.is_authenticated %}
+      {% with aqui=request.resolver_match.url_name %}
+      <nav class="secciones" aria-label="Secciones">
+        <a href="{% url 'lista' %}" {% if aqui == "lista" %}aria-current="page"{% endif %}>Expedientes</a>
+      </nav>
+      {% endwith %}
+    {% endif %}
     <p class="motor">
       {% if motor_ia == "simulado" %}Modo de ejemplo, sin IA{% else %}Lee con <span translate="no">{{ motor_ia }}</span>{% endif %}
     </p>
     <button class="enlace" type="button" command="show-modal" commandfor="ayuda" data-atajo="?">Ayuda</button>
+    {% if user.invitado %}
+      {% url 'salir' as destino %}
+      {% include "expedientes/_confirmar.html" with id="salir" boton="Salir de la prueba" pregunta="¿Salir de la prueba?" consecuencia="Se borran tus expedientes y tus preguntas." normal=True %}
+    {% elif user.is_authenticated %}
+      <form method="post" action="{% url 'salir' %}">{% csrf_token %}<button class="enlace">Salir{% if user.get_full_name %}, {{ user.get_full_name }}{% endif %}</button></form>
+    {% endif %}
   </header>
   <dialog id="ayuda" class="confirmar ayuda" aria-labelledby="ayuda-titulo">
     <h2 id="ayuda-titulo">Cómo se usa</h2>

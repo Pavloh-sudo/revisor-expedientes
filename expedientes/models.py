@@ -2,14 +2,23 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 
+from django.contrib.auth.models import AbstractUser
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVector, SearchVectorField
-from django.db import models
+from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
 from pgvector.django import VectorField
 
 from ia.base import DIMENSIONES
+
+
+class Cuenta(AbstractUser):
+    """Quien usa la aplicación. Un invitado entra sin registro y su espacio se borra solo."""
+
+    LOCAL = "local"  # la de esta computadora; solo se puede usar con DEBUG
+
+    invitado = models.BooleanField(default=False)
 
 
 class TipoExpediente(models.Model):
@@ -45,6 +54,9 @@ class ExpedienteQuerySet(models.QuerySet):
         "listo": "Nada pendiente",
     }
 
+    def de(self, cuenta):
+        return self.filter(dueno=cuenta)
+
     def con_avance(self):
         E = Documento.Estado
         # Al agrupar, Django no aplica el orden de Meta: hay que pedirlo aquí.
@@ -74,6 +86,7 @@ class ExpedienteQuerySet(models.QuerySet):
 
 
 class Expediente(models.Model):
+    dueno = models.ForeignKey(Cuenta, on_delete=models.CASCADE, related_name="expedientes")
     tipo = models.ForeignKey(TipoExpediente, on_delete=models.PROTECT)
     nombre = models.CharField(max_length=160)
     creado = models.DateTimeField(auto_now_add=True)
@@ -93,6 +106,12 @@ class Expediente(models.Model):
 def ruta_pdf(documento, _nombre):
     # El nombre original no toca el disco: solo se guarda para mostrarlo.
     return f"documentos/{uuid.uuid4().hex}.pdf"
+
+
+def borrar_archivos(documentos):
+    """Al borrar un registro, Django deja su PDF en el disco."""
+    archivos = [d.archivo for d in documentos]
+    transaction.on_commit(lambda: [a.storage.delete(a.name) for a in archivos])
 
 
 class Documento(models.Model):
@@ -271,13 +290,14 @@ class Decision(models.Model):
 
 
 class Pregunta(models.Model):
-    """Una pregunta y su respuesta. Sin expediente, se pregunta sobre todos."""
+    """Una pregunta y su respuesta. Sin expediente, se pregunta sobre todos los de la cuenta."""
 
     class Estado(models.TextChoices):
         PENSANDO = "pensando", "Buscando"
         LISTA = "lista", "Lista"
         ERROR = "error", "No se pudo responder"
 
+    dueno = models.ForeignKey(Cuenta, on_delete=models.CASCADE, related_name="preguntas")
     expediente = models.ForeignKey(
         Expediente, on_delete=models.CASCADE, null=True, blank=True, related_name="preguntas"
     )
@@ -296,6 +316,11 @@ class Pregunta(models.Model):
 
     def __str__(self):
         return self.texto
+
+    def save(self, **opciones):
+        if self.expediente:
+            self.dueno_id = self.expediente.dueno_id
+        super().save(**opciones)
 
     @property
     def detenida(self):
@@ -318,6 +343,10 @@ class Pregunta(models.Model):
 
 
 class LlamadaIA(models.Model):
+    # Se conserva aunque se borre lo demás: el gasto ya ocurrió.
+    cuenta = models.ForeignKey(
+        Cuenta, on_delete=models.SET_NULL, null=True, blank=True, related_name="llamadas"
+    )
     documento = models.ForeignKey(
         Documento, on_delete=models.SET_NULL, null=True, blank=True, related_name="llamadas"
     )

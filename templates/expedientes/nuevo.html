@@ -6,6 +6,7 @@
 <div class="dos">
   <form class="formulario" method="post" enctype="multipart/form-data">
     {% csrf_token %}
+    {% for e in form.non_field_errors %}<p class="falla" role="alert">{{ e }}</p>{% endfor %}
     <div class="campo">
       <label for="id_nombre">{{ form.nombre.label }}</label>
       {{ form.nombre }}
@@ -21,6 +22,10 @@
       {% include "expedientes/_soltar.html" with campo=form.archivos %}
       {% for e in form.archivos.errors %}<p class="falla" id="id_archivos_error">{{ e }}</p>{% endfor %}
     </div>
+    {% if form.inventados %}
+      <div class="campo"><label class="opcion">{{ form.inventados }} {{ form.inventados.label }}</label>
+      {% for e in form.inventados.errors %}<p class="falla">{{ e }}</p>{% endfor %}</div>
+    {% endif %}
     {% if motor_ia != "simulado" %}<p class="nota-privacidad"><strong>Usa solo documentos inventados.</strong> El texto se envía a Google para leerlo.</p>{% endif %}
     <button class="boton" data-ocupado="Subiendo…">Subir y leer</button>
   </form>

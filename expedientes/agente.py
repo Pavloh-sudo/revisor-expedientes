@@ -144,7 +144,10 @@ def _tras_comprobar(estado):
 
 def _pedido(pregunta):
     anteriores = Pregunta.objects.filter(
-        expediente=pregunta.expediente, estado=Pregunta.Estado.LISTA, pk__lt=pregunta.pk
+        dueno=pregunta.dueno_id,
+        expediente=pregunta.expediente,
+        estado=Pregunta.Estado.LISTA,
+        pk__lt=pregunta.pk,
     ).order_by("-pk")[:4]
     pedido = {
         "hoy": f"{timezone.localdate():%d/%m/%Y}",

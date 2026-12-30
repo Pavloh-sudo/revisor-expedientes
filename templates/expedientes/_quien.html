@@ -1,4 +1,4 @@
-{% if para == "decidir" or not quien %}
+{% if not quien %}
   <label for="quien-{{ o.pk }}-{{ para }}">Tu nombre</label>
-  <input id="quien-{{ o.pk }}-{{ para }}" name="quien" type="text" autocomplete="name" maxlength="80" required value="{{ quien }}">
+  <input id="quien-{{ o.pk }}-{{ para }}" name="quien" type="text" autocomplete="name" maxlength="80" required>
 {% endif %}

@@ -7,9 +7,16 @@ from .models import LlamadaIA
 
 
 @contextmanager
-def registrar(motivo, modelo, **ligas):
+def registrar(motivo, modelo, documento=None, pregunta=None):
     """Dentro del bloque se le pasa a `anotar` la respuesta del motor."""
-    llamada = LlamadaIA(motivo=motivo, modelo=modelo, **ligas)
+    duena = documento.expediente if documento else pregunta
+    llamada = LlamadaIA(
+        motivo=motivo,
+        modelo=modelo,
+        documento=documento,
+        pregunta=pregunta,
+        cuenta_id=duena and duena.dueno_id,
+    )
     inicio = time.monotonic()
 
     def anotar(respuesta):

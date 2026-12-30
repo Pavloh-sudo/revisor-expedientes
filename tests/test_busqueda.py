@@ -32,19 +32,24 @@ def test_cada_pagina_queda_con_vector_y_palabras(expedientes):
     ],
 )
 def test_encuentra_la_pagina(expedientes, texto, tipo, pagina):
-    primera = buscar(texto, expedientes["Suministros"])[0]
+    primera = buscar(texto, [expedientes["Suministros"]])[0]
     assert (primera.documento.tipo, primera.pagina) == (tipo, pagina)
 
 
 def test_solo_busca_en_su_expediente(expedientes):
-    halladas = buscar("contrato factura total", expedientes["Rótulos"], limite=20)
+    halladas = buscar("contrato factura total", [expedientes["Rótulos"]], limite=20)
     assert {f.documento.expediente_id for f in halladas} == {expedientes["Rótulos"].pk}
-    assert len({f.documento.expediente_id for f in buscar("contrato", limite=20)}) == 2
+    assert (
+        len(
+            {f.documento.expediente_id for f in buscar("contrato", expedientes.values(), limite=20)}
+        )
+        == 2
+    )
 
 
 @pytest.mark.parametrize("texto", ["", "¿?", "' or 1=1 --", '"', "a & | !"])
 def test_textos_raros_no_rompen(expedientes, texto):
-    buscar(texto)
+    buscar(texto, expedientes.values())
 
 
 def test_sin_vectores_quedan_las_palabras(expedientes, monkeypatch):
@@ -52,7 +57,7 @@ def test_sin_vectores_quedan_las_palabras(expedientes, monkeypatch):
         raise ErrorTemporal("429")
 
     monkeypatch.setattr(MotorSimulado, "vectorizar_consulta", falla)
-    assert buscar("RFB150824LM7", expedientes["Rótulos"])[0].documento.tipo in (
+    assert buscar("RFB150824LM7", [expedientes["Rótulos"]])[0].documento.tipo in (
         "contrato",
         "factura",
         "constancia_fiscal",
@@ -72,4 +77,4 @@ def test_si_no_hay_vectores_la_lectura_no_falla(expediente, pdfs, monkeypatch, s
     archivo = ContentFile(pdfs["completo"]["factura.pdf"], "f.pdf")
     documento = expediente.documentos.create(nombre="factura.pdf", archivo=archivo)
     procesar_documento(documento.pk)
-    assert buscar("factura", expediente)[0].documento == documento
+    assert buscar("factura", [expediente])[0].documento == documento

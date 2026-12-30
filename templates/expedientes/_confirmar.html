@@ -1,4 +1,4 @@
-<button class="enlace peligro" type="button" command="show-modal" commandfor="{{ id }}">{{ boton }}</button>
+<button class="enlace{% if not normal %} peligro{% endif %}" type="button" command="show-modal" commandfor="{{ id }}">{{ boton }}</button>
 <dialog id="{{ id }}" class="confirmar" aria-labelledby="{{ id }}-titulo">
   <h2 id="{{ id }}-titulo">{{ pregunta }}</h2>
   <p>{{ consecuencia }} Esto no se puede deshacer.</p>

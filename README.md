@@ -25,10 +25,11 @@ Todos los documentos de ejemplo son inventados.
 - Toda decisión se puede deshacer.
 - Responde preguntas sobre un expediente o sobre todos, con citas que abren la página.
 - Si no hay sustento en los documentos, dice que no lo encontró.
+- Cada cuenta ve solo lo suyo, también al preguntar. Se puede probar sin registro, en un espacio que se borra solo.
 - Filtra y busca expedientes, y se puede usar solo con el teclado.
 - Registra modelo, tokens, costo estimado y duración de cada llamada al modelo.
 
-Aún no mide sus aciertos con un conjunto de prueba, no tiene inicio de sesión y no lee escaneos.
+Aún no mide sus aciertos con un conjunto de prueba y no lee escaneos.
 
 ## Cómo usarlo
 
@@ -38,7 +39,7 @@ Necesitas Docker.
 docker compose up -d --wait
 ```
 
-Abre http://localhost:8010 y elige un ejemplo.
+Abre http://localhost:8010, presiona «Entrar en esta computadora» y elige un ejemplo.
 
 Sin llave usa un lector simulado que solo entiende los ejemplos. Para leer con Gemini, copia `.env.example` como `.env`, pon tu llave y vuelve a ejecutar el comando. En la capa gratis, Google puede usar lo que envías: sube solo documentos inventados.
 

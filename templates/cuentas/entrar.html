@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Entrar{% endblock %}
+{% block contenido %}
+<div class="entrada">
+  <section class="entrar" aria-labelledby="titulo-entrar">
+    <h1 id="titulo-entrar">Lo que falta y lo que no coincide, con su página</h1>
+    <p>Sube los documentos de un proveedor. La aplicación lee sus datos, los compara y te enseña de dónde salió cada uno.</p>
+    {% if local %}
+      <form method="post" action="{% url 'entrar_local' %}">{% csrf_token %}<button class="boton">Entrar en esta computadora</button></form>
+    {% endif %}
+    <form method="post" action="{% url 'probar' %}">
+      {% csrf_token %}
+      <button class="boton {% if local %}secundario{% endif %}" data-ocupado="Preparando tu espacio…">Probar sin registro</button>
+      <p class="tenue">Tendrás un espacio solo para ti, con expedientes inventados. Se borra al salir o en {{ horas }} horas.</p>
+    </form>
+    <details class="con-cuenta" {% if form.errors or next %}open{% endif %}>
+      <summary>Ya tengo cuenta</summary>
+      <form class="formulario" method="post" action="{% url 'entrar' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% for e in form.non_field_errors %}<p class="falla" role="alert">{{ e }}</p>{% endfor %}
+        <div class="campo"><label for="id_username">Cuenta</label><input id="id_username" type="text" name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="150" required></div>
+        <div class="campo"><label for="id_password">Contraseña</label><input id="id_password" type="password" name="password" autocomplete="current-password" required></div>
+        <button class="boton secundario">Entrar</button>
+      </form>
+    </details>
+  </section>
+  {# Lo que hace la aplicación, en una hoja inventada: se lee, se marca y se une con su dato. #}
+  <div class="muestra" aria-hidden="true">
+    <div class="muestra-hoja">
+      <b>Contrato de suministro</b>
+      <p>Las entregas se harán en el almacén del cliente, de lunes a viernes, de 9 a 14 horas.</p>
+      <p>El contrato inicia el 1 de octubre de 2026.</p>
+      <p><mark>El contrato termina el 1 de octubre de 2027.</mark></p>
+      <p>Cualquiera de las partes puede terminarlo con aviso de treinta días.</p>
+      <p>El pago se hará a los treinta días de recibir la factura.</p>
+    </div>
+    <svg class="muestra-hilo" viewBox="0 0 100 100" preserveAspectRatio="none"><path pathLength="1" vector-effect="non-scaling-stroke" d="M50 0 V100"/></svg>
+    <div class="muestra-dato"><span>Fin de vigencia</span><strong>1 de octubre de 2027</strong><span>Contrato, página 2</span></div>
+  </div>
+</div>
+{% endblock %}

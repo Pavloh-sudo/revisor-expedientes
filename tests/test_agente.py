@@ -5,7 +5,7 @@ import json
 import pytest
 
 from expedientes import agente
-from expedientes.models import DatoExtraido, Expediente, LlamadaIA, Observacion, Pregunta
+from expedientes.models import Cuenta, DatoExtraido, Expediente, LlamadaIA, Observacion, Pregunta
 from expedientes.revision import corregir
 from expedientes.tasks import responder_pregunta
 from ia import ErrorTemporal, Llamada, Turno
@@ -42,7 +42,9 @@ class Guion:
 def preguntar(monkeypatch, expediente, *pasos, texto="¿?"):
     guion = Guion(*pasos)
     monkeypatch.setattr(agente, "obtener_motor", lambda: guion)
-    pregunta = Pregunta.objects.create(expediente=expediente, texto=texto)
+    pregunta = Pregunta.objects.create(
+        dueno=Cuenta.objects.get(username="ana"), expediente=expediente, texto=texto
+    )
     responder_pregunta.delay(pregunta.pk)
     pregunta.refresh_from_db()
     return pregunta, guion
@@ -109,7 +111,9 @@ def test_no_se_queda_dando_vueltas(expediente_leido, monkeypatch):
 
 
 def test_en_un_expediente_no_puede_ver_otro(expediente_leido, monkeypatch):
-    otro = Expediente.objects.create(nombre="Otro", tipo=expediente_leido.tipo)
+    otro = Expediente.objects.create(
+        dueno=expediente_leido.dueno, nombre="Otro", tipo=expediente_leido.tipo
+    )
     p, guion = preguntar(
         monkeypatch,
         otro,

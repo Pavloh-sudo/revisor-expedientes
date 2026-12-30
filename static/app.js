@@ -157,6 +157,11 @@ addEventListener("pagereveal", (e) => {
   nombrarPestanas(window.navigation?.activation?.from?.url, e.viewTransition);
 });
 
+// Al enviarse bien, el campo queda listo para la siguiente pregunta.
+document.addEventListener("htmx:afterRequest", (e) => {
+  if (e.detail.successful && e.target.id === "preguntar") e.target.reset();
+});
+
 // La conversación se abre y avanza hasta la última pregunta.
 function irALaUltima() {
   const turno = document.querySelector(".turno[data-ultimo]");

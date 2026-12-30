@@ -45,8 +45,7 @@
         {% endif %}
       </article>
     {% endfor %}
-    <form id="preguntar" class="preguntar" method="post" action="{{ direccion }}" hx-post="{{ direccion }}" hx-preserve
-      hx-on::after-request="if (event.detail.successful) this.reset()">
+    <form id="preguntar" class="preguntar" method="post" action="{{ direccion }}" hx-post="{{ direccion }}" hx-preserve>
       {% csrf_token %}
       <label class="oculto" for="texto">Tu pregunta</label>
       <input id="texto" name="texto" maxlength="500" required autocomplete="off" placeholder="Escribe tu pregunta" data-atajo="/">

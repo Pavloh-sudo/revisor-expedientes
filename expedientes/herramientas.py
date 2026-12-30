@@ -78,6 +78,8 @@ class Herramientas:
     def __init__(self, pregunta, anotar):
         self.pregunta = pregunta
         self.alcance = pregunta.expediente
+        # Lo decide el código: el modelo no puede pedir expedientes de otra cuenta.
+        self.permitidos = Expediente.objects.de(pregunta.dueno_id)
         self.anotar = anotar  # anotar(acción, páginas): lo que ve la persona
         self.fuentes = {}
         self._claves = {}
@@ -113,7 +115,7 @@ class Herramientas:
         numero = argumentos.get("expediente")
         if numero is None and not obligatorio:
             return None
-        hallado = isinstance(numero, int) and Expediente.objects.filter(pk=numero).first()
+        hallado = isinstance(numero, int) and self.permitidos.filter(pk=numero).first()
         if not hallado:
             raise ArgumentoNoValido("Ese expediente no existe. Usa listar_expedientes.")
         return hallado
@@ -123,7 +125,8 @@ class Herramientas:
         if not texto:
             raise ArgumentoNoValido("Falta el texto que se busca.")
         expediente = self._expediente(argumentos, obligatorio=False)
-        halladas = buscar(texto, expediente, pregunta=self.pregunta)
+        donde = [expediente] if expediente else self.permitidos
+        halladas = buscar(texto, donde, pregunta=self.pregunta)
         self.anotar(f"Buscó «{texto}»", [[f.documento_id, f.pagina] for f in halladas])
         return [
             {
@@ -179,7 +182,7 @@ class Herramientas:
 
     def listar_observaciones(self, argumentos):
         uno = self._expediente(argumentos, obligatorio=False)
-        todos = Expediente.objects.con_avance()
+        todos = self.permitidos.con_avance()
         expedientes = {e.pk: e for e in (todos.filter(pk=uno.pk) if uno else todos)}
         self.anotar("Consultó las observaciones", [])
         halladas = (
@@ -214,7 +217,7 @@ class Herramientas:
 
     def listar_expedientes(self, _argumentos):
         self.anotar("Consultó la lista de expedientes", [])
-        return [self._resumir(e) for e in Expediente.objects.con_avance()[:MAX_FILAS]]
+        return [self._resumir(e) for e in self.permitidos.con_avance()[:MAX_FILAS]]
 
     def _resumir(self, e):
         estado = {

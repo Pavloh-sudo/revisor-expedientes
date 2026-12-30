@@ -31,6 +31,15 @@ class CampoPdfs(forms.FileField):
 
 class AgregarForm(forms.Form):
     archivos = CampoPdfs(label="Documentos en PDF")
+    inventados = forms.BooleanField(
+        label="Son documentos inventados, sin datos de personas reales",
+        error_messages={"required": "Confirma que son documentos inventados."},
+    )
+
+    def __init__(self, *args, invitado=False, **opciones):
+        super().__init__(*args, **opciones)
+        if not invitado:
+            del self.fields["inventados"]
 
 
 class ExpedienteForm(AgregarForm):
@@ -42,4 +51,4 @@ class ExpedienteForm(AgregarForm):
     tipo = forms.ModelChoiceField(
         TipoExpediente.objects.all(), label="Tipo de expediente", empty_label=None
     )
-    field_order = ["nombre", "tipo", "archivos"]
+    field_order = ["nombre", "tipo", "archivos", "inventados"]

@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
 
+from .cuentas import LimiteDeInvitado, revisar_limite
 from .models import Documento, Expediente, Fragmento, Pregunta
 from .tasks import responder_pregunta
 from .views import armar_visor
@@ -38,15 +39,21 @@ def _direccion(expediente):
 @require_http_methods(["GET", "POST"])
 @vary_on_headers("HX-Request")
 def preguntar(request, pk=None):
-    expediente = pk and get_object_or_404(Expediente, pk=pk)
+    expediente = get_object_or_404(Expediente.objects.de(request.user), pk=pk) if pk else None
     if request.method == "POST":
         texto = " ".join(request.POST.get("texto", "").split())[:500]
         if texto:
-            pregunta = Pregunta.objects.create(expediente=expediente or None, texto=texto)
-            transaction.on_commit(lambda: responder_pregunta.delay(pregunta.pk))
+            pregunta = Pregunta(dueno=request.user, expediente=expediente, texto=texto)
+            try:
+                revisar_limite(request.user)
+            except LimiteDeInvitado as e:
+                pregunta.estado, pregunta.error = Pregunta.Estado.ERROR, str(e)
+            pregunta.save()
+            if pregunta.pensando:
+                transaction.on_commit(lambda: responder_pregunta.delay(pregunta.pk))
         if not request.htmx:
             return redirect(_direccion(expediente))
-    contexto = _contexto(expediente or None, request.GET.get("cita", ""))
+    contexto = _contexto(request.user, expediente, request.GET.get("cita", ""))
     vista = request.GET.get("vista")
     if vista and vista == contexto["version"]:
         return HttpResponse(status=204)  # nada nuevo: la animación sigue sin cortes
@@ -60,15 +67,16 @@ def preguntar(request, pk=None):
 
 @require_POST
 def borrar(request, pk=None):
-    expediente = get_object_or_404(Expediente, pk=pk) if pk else None
-    Pregunta.objects.filter(expediente=expediente).delete()
+    expediente = get_object_or_404(Expediente.objects.de(request.user), pk=pk) if pk else None
+    request.user.preguntas.filter(expediente=expediente).delete()
     return redirect(_direccion(expediente))
 
 
-def _contexto(expediente, pedida):
-    recientes = Pregunta.objects.filter(expediente=expediente).prefetch_related("llamadas")
+def _contexto(cuenta, expediente, pedida):
+    recientes = cuenta.preguntas.filter(expediente=expediente).prefetch_related("llamadas")
     preguntas = list(recientes.order_by("-pk")[:MAX_PREGUNTAS])[::-1]
-    documentos = Documento.objects.select_related("expediente__tipo")
+    documentos = Documento.objects.filter(expediente__dueno=cuenta)
+    documentos = documentos.select_related("expediente__tipo")
     if expediente:
         documentos = documentos.filter(expediente=expediente)
     documentos = {d.pk: d for d in documentos}

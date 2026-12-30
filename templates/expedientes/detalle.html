@@ -22,6 +22,7 @@
         <input id="agregar_archivos" type="file" name="archivos" accept="application/pdf,.pdf" multiple required>
         <p data-elegidos aria-live="polite">Arrastra aquí los PDF o haz clic para elegirlos. Hasta 10&nbsp;MB cada uno.</p>
       </div>
+      {% if user.invitado %}<label class="opcion"><input type="checkbox" name="inventados" required> Son documentos inventados, sin datos de personas reales</label>{% endif %}
       <button class="boton" data-ocupado="Subiendo…">Subir y leer</button>
     </form>
   </details>

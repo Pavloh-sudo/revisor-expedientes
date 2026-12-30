@@ -32,11 +32,11 @@ def indexar(documento):
     Fragmento.objects.bulk_update(faltan, ["vector", "modelo_vector"])
 
 
-def buscar(texto, expediente=None, limite=5, pregunta=None):
-    """Páginas más útiles primero. Con `expediente`, solo las suyas."""
-    paginas = Fragmento.objects.filter(documento__estado=Documento.Estado.LISTO)
-    if expediente:
-        paginas = paginas.filter(documento__expediente=expediente)
+def buscar(texto, expedientes, limite=5, pregunta=None):
+    """Páginas más útiles primero, solo de los `expedientes` que se indiquen."""
+    paginas = Fragmento.objects.filter(
+        documento__estado=Documento.Estado.LISTO, documento__expediente__in=expedientes
+    )
     puntos = {}
     for lista in (_por_palabras(paginas, texto), _por_significado(paginas, texto, pregunta)):
         for lugar, pk in enumerate(lista, 1):

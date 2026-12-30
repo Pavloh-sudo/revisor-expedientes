@@ -22,10 +22,10 @@ services:
   web:
     <<: *app
     command: sh -c "python manage.py migrate --noinput && gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 2 --reload"
-    # Sin inicio de sesión todavía: solo se abre en esta computadora.
+    # Con DEBUG se entra sin contraseña: solo se abre en esta computadora.
     ports: ["127.0.0.1:8010:8000"]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/')"]
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/salud/')"]
       interval: 5s
       retries: 20
 
@@ -37,7 +37,7 @@ services:
 
   preguntas:
     <<: *app
-    command: celery -A config worker -l info --concurrency 1 --queues preguntas
+    command: celery -A config worker -l info --concurrency 1 --queues preguntas -B
     depends_on:
       web: { condition: service_healthy }
 

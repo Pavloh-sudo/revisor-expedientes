@@ -10,6 +10,7 @@ from ia import ErrorIA, ErrorTemporal, obtener_motor
 from .agente import responder
 from .busqueda import indexar
 from .comprobacion import comprobar, copiar_del_documento, sin_acentos
+from .cuentas import borrar_invitados_vencidos
 from .lectura import PdfNoLegible, leer_paginas
 from .models import DatoExtraido, Documento, Fragmento, Pregunta
 from .registro import registrar
@@ -163,3 +164,8 @@ def responder_pregunta(self, pregunta_id):
     preguntas.update(
         estado=pregunta.estado, frases=pregunta.frases, error=pregunta.error, pasos=pregunta.pasos
     )
+
+
+@shared_task
+def borrar_invitados():
+    log.info("invitados borrados: %s", borrar_invitados_vencidos())

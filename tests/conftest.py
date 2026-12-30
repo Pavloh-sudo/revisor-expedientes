@@ -1,7 +1,9 @@
 import pytest
+from django.core.cache import cache
+from django.test import Client
 
 from ejemplos.generador import EJEMPLOS, generar
-from expedientes.models import Expediente, TipoExpediente
+from expedientes.models import Cuenta, Expediente, TipoExpediente
 
 
 @pytest.fixture(autouse=True)
@@ -9,6 +11,8 @@ def entorno(settings, tmp_path):
     """Archivos en una carpeta temporal, sin llave y con las tareas al momento."""
     settings.MEDIA_ROOT = tmp_path
     settings.GEMINI_API_KEY = ""
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+    cache.clear()
 
 
 @pytest.fixture(autouse=True)
@@ -26,7 +30,20 @@ def pdfs():
 
 
 @pytest.fixture
-def expediente(db):
+def cuenta(db):
+    return Cuenta.objects.create_user("ana")
+
+
+@pytest.fixture
+def client(cuenta):
+    """Con la sesión de Ana abierta."""
+    navegador = Client()
+    navegador.force_login(cuenta)
+    return navegador
+
+
+@pytest.fixture
+def expediente(cuenta):
     return Expediente.objects.create(
-        nombre="Prueba", tipo=TipoExpediente.objects.get(clave="alta-proveedor")
+        dueno=cuenta, nombre="Prueba", tipo=TipoExpediente.objects.get(clave="alta-proveedor")
     )

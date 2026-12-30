@@ -1,9 +1,14 @@
 from django.urls import path
 
-from . import charla, views
+from . import charla, cuentas, views
 
 urlpatterns = [
     path("", views.lista, name="lista"),
+    path("entrar/", cuentas.Entrar.as_view(), name="entrar"),
+    path("entrar/invitado/", cuentas.probar, name="probar"),
+    path("entrar/local/", cuentas.entrar_local, name="entrar_local"),
+    path("salir/", cuentas.salir, name="salir"),
+    path("salud/", cuentas.salud, name="salud"),
     path("expedientes/nuevo/", views.nuevo, name="nuevo"),
     path("expedientes/ejemplo/<slug:clave>/", views.crear_ejemplo, name="crear_ejemplo"),
     path("expedientes/<int:pk>/", views.detalle, name="expediente"),
