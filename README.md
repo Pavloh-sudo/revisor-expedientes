@@ -1,10 +1,15 @@
 # Revisor de expedientes
 
-Subes los documentos de un mismo asunto y la aplicación saca sus datos y avisa qué falta o qué no coincide. Cada dato se puede ver resaltado en la página de donde salió.
+Subes los documentos de un mismo asunto y la aplicación saca sus datos y avisa qué falta o qué no coincide. También puedes preguntarle. Cada dato y cada respuesta se pueden ver resaltados en la página de donde salieron.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="capturas/revision-dark.webp">
   <img src="capturas/demo.webp" width="1020" alt="Al abrir un expediente se ve que el total de la factura no coincide con la cotización. Una línea une cada valor con el lugar de la página de donde salió.">
+</picture>
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="capturas/preguntar-dark.webp">
+  <img src="capturas/preguntar.webp" width="1020" alt="Al preguntar cuándo termina el contrato se iluminan las páginas que se consultan. Después, la página citada pasa al frente con la frase resaltada.">
 </picture>
 
 Todos los documentos de ejemplo son inventados.
@@ -18,10 +23,12 @@ Todos los documentos de ejemplo son inventados.
 - Revisa con reglas documentos faltantes, sumas, totales, RFC, nombres, domicilios y vigencias.
 - Una persona confirma, corrige o descarta cada observación, y queda en el historial.
 - Toda decisión se puede deshacer.
+- Responde preguntas sobre un expediente o sobre todos, con citas que abren la página.
+- Si no hay sustento en los documentos, dice que no lo encontró.
 - Filtra y busca expedientes, y se puede usar solo con el teclado.
-- Registra modelo, tokens, costo estimado y duración de cada lectura.
+- Registra modelo, tokens, costo estimado y duración de cada llamada al modelo.
 
-Aún no responde preguntas, no tiene inicio de sesión y no lee escaneos.
+Aún no mide sus aciertos con un conjunto de prueba, no tiene inicio de sesión y no lee escaneos.
 
 ## Cómo usarlo
 
@@ -41,10 +48,16 @@ Para tener los PDF de ejemplo en `ejemplos/salida`:
 docker compose exec web python manage.py generar_ejemplos
 ```
 
+Si ya tenías expedientes o cambias de modelo de vectores, prepáralos para la búsqueda:
+
+```
+docker compose exec web python manage.py indexar
+```
+
 ## Pruebas
 
 ```
-docker compose exec web python -m pytest
+docker compose exec web python -m pytest -n 4
 ```
 
 ## Cómo está hecho
@@ -63,9 +76,29 @@ flowchart LR
 
 El modelo lee e interpreta; el código decide. El modelo no escribe en la base ni ejecuta nada.
 
+### Preguntas
+
+```mermaid
+flowchart LR
+  P[Pregunta] --> M[Modelo: elige herramienta]
+  M --> T[Buscar, ver datos u observaciones]
+  T --> M
+  M --> C{Código: ¿la cita existe y tiene esas cifras?}
+  C -- no --> M
+  C -- sí --> R[Respuesta con citas]
+```
+
+- El recorrido es un grafo de LangGraph con límite de vueltas. Si falla una llamada, repite solo ese paso.
+- La búsqueda junta dos listas: por significado, con vectores en pgvector, y por palabras, con el texto completo de PostgreSQL.
+- Las herramientas solo leen. En el chat de un expediente, el código impide ver los demás.
+- Una frase se descarta si su cita no está en la página o si trae una cantidad, fecha o RFC que la cita no tiene.
+- El texto de los PDF se trata como información. Hay una prueba con un documento que intenta dar órdenes.
+
+Lo que no garantiza: una cita verdadera puede no responder justo lo que se preguntó. Por eso siempre se puede abrir.
+
 | Carpeta | Contenido |
 |---|---|
-| `expedientes/` | Modelos, pantallas, lectura de PDF, comprobación y reglas |
+| `expedientes/` | Modelos, pantallas, lectura de PDF, comprobación, reglas, búsqueda y agente |
 | `ia/` | Interfaz común y un archivo por proveedor |
 | `ejemplos/` | Generador de expedientes inventados |
 | `tests/` | Pruebas |

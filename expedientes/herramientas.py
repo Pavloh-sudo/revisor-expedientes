@@ -58,6 +58,10 @@ def esquemas(un_expediente):
     return propias if un_expediente else [_esquema(*EXPEDIENTES), *propias]
 
 
+def _contar(n, uno, varios):
+    return f"{n} {uno if n == 1 else varios}"
+
+
 @dataclass
 class Fuente:
     """`cita` es lo que se guarda para abrirla; `texto`, contra lo que se comprueba."""
@@ -215,12 +219,12 @@ class Herramientas:
     def _resumir(self, e):
         estado = {
             "leyendo": f"{e.listos} de {e.total} documentos leídos",
-            "error": f"{e.con_error} documentos con error",
-            "resolver": f"{e.pendientes} observaciones por resolver",
-            "problema": f"{e.confirmadas} problemas confirmados",
+            "error": _contar(e.con_error, "documento", "documentos") + " con error",
+            "resolver": _contar(e.pendientes, "observación", "observaciones") + " por resolver",
+            "problema": _contar(e.confirmadas, "problema confirmado", "problemas confirmados"),
             "listo": "nada pendiente",
         }[e.grupo]
-        texto = f"{e.nombre}: {e.total} {'documento' if e.total == 1 else 'documentos'}, {estado}."
+        texto = f"{e.nombre}: {_contar(e.total, 'documento', 'documentos')}, {estado}."
         return {
             "fuente": self._fuente(texto, tipo="expediente", expediente=e.pk, nombre=e.nombre),
             "expediente": e.pk,

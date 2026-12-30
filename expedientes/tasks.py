@@ -129,7 +129,7 @@ def indexar_documento(self, documento_id):
         log.warning("documento %s: sin vectores (%s)", documento_id, e)
 
 
-ESPERAS_PREGUNTA = [4, 12, 25]  # hay alguien esperando
+ESPERAS_PREGUNTA = [4, 15, 45]  # juntas cubren un límite por minuto
 
 
 @shared_task(bind=True, max_retries=len(ESPERAS_PREGUNTA))
