@@ -12,7 +12,7 @@
       <li>
         <a id="doc-{{ d.pk }}" href="?doc={{ d.pk }}" hx-get="?doc={{ d.pk }}" hx-target="#trabajo" hx-select="unset" hx-push-url="true"
           data-estado="{{ d.estado }}" {% if d.pk in dudosos %}data-dudoso{% endif %} {% if d == actual %}aria-current="true"{% endif %}>
-          <i class="ficha" aria-hidden="true" data-estado="{{ d.estado }}"></i>
+          <i class="ficha" style="view-transition-name: doc-{{ d.pk }}" aria-hidden="true" data-estado="{{ d.estado }}"></i>
           <span class="doc-tipo">{% if d.estado == "listo" %}{{ d.nombre_tipo }}{% else %}{{ d.nombre }}{% endif %}</span>
           <span class="doc-estado">{% if d.estado == "listo" %}{{ d.paginas }} página{{ d.paginas|pluralize }}{% if d.pk in dudosos %}, <b>por resolver</b>{% endif %}{% else %}{{ d.get_estado_display }}{% if d.en_proceso %}…{% endif %}{% endif %}</span>
         </a>

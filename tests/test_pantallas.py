@@ -223,3 +223,23 @@ def test_marca_los_documentos_por_resolver(client):
     r = client.get(abrir(client, "total-distinto"))
     por_pk = {d.pk: d.tipo for d in r.context["documentos"]}
     assert {por_pk[pk] for pk in r.context["dudosos"]} == {"factura", "cotizacion"}
+
+
+def test_mientras_lee_muestra_cada_hoja_y_al_final_hace_fundido(client):
+    url = abrir(client, "completo")
+    documento = Documento.objects.first()
+    documento.marcar(Documento.Estado.LEYENDO)
+    consulta = {"HX-Request": "true", "HX-Trigger": "trabajo"}
+    r = client.get(url, headers=consulta)
+    assert f'id="hoja-{documento.pk}-leyendo"' in r.content.decode()
+    assert "HX-Reswap" not in r.headers
+    documento.marcar(Documento.Estado.LISTO)
+    r = client.get(url, headers=consulta)
+    assert "hoja-" not in r.content.decode()
+    assert r.headers["HX-Reswap"] == "outerHTML transition:true"
+
+
+def test_miniatura_pesa_menos(client):
+    abrir(client, "completo")
+    pagina = reverse("pagina", args=[Documento.objects.first().pk, 1])
+    assert len(client.get(f"{pagina}?chica").content) < len(client.get(pagina).content) / 2

@@ -11,10 +11,10 @@
   <div class="pie-visor">
     <p class="tenue">{{ visto.nombre_tipo }}, página {{ pagina }} de {{ visto.paginas }}</p>
     {% if actual and visto.paginas > 1 %}
-      <ol class="paginas" role="list" aria-label="Páginas">
+      <ol class="tira" role="list" aria-label="Páginas" {% if visto.paginas > 12 %}data-larga{% endif %}>
         {% for n in visto.numeros %}
           <li><a id="pagina-{{ n }}" href="?doc={{ visto.pk }}&amp;pagina={{ n }}" hx-get="?doc={{ visto.pk }}&amp;pagina={{ n }}" hx-push-url="true"
-            aria-label="Página {{ n }}" {% if n == pagina %}aria-current="page"{% endif %}>{{ n }}</a></li>
+            aria-label="Página {{ n }}" {% if n == pagina %}aria-current="page"{% endif %}><img src="{% url 'pagina' visto.pk n %}?chica" alt="" width="306" height="396" loading="lazy"><span>{{ n }}</span></a></li>
         {% endfor %}
       </ol>
     {% elif dato %}

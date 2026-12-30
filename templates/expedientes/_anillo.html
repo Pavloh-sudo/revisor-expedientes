@@ -1,0 +1,10 @@
+{# Un tramo por documento. Separados se leen como un círculo; se cierra al terminar. #}
+<svg class="anillo {% if not en_proceso %}cerrado{% endif %}" viewBox="0 0 100 100" aria-hidden="true">
+  <g class="tramos">
+    {% for d in documentos %}
+      <circle id="tramo-{{ d.pk }}" class="{{ d.estado }}" cx="50" cy="50" r="43" pathLength="{{ documentos|length }}" stroke-dasharray="{% if documentos|length > 1 %}.84{% else %}1{% endif %} {{ documentos|length }}" stroke-dashoffset="-{{ forloop.counter0 }}"/>
+    {% endfor %}
+  </g>
+  {% if en_proceso %}<text x="50" y="50">{{ listos }}/{{ documentos|length }}</text>
+  {% else %}<path class="palomita" pathLength="1" d="M31 52 L45 66 L70 37"/>{% endif %}
+</svg>

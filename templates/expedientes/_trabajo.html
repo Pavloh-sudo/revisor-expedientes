@@ -3,6 +3,7 @@
   {% if actual.en_proceso or not actual and espera %}hx-get="?{% if actual %}doc={{ actual.pk }}{% endif %}" hx-trigger="every 1s" hx-swap="outerHTML"{% else %}hx-swap="outerHTML transition:true"{% endif %}>
   {% include "expedientes/_documentos.html" %}
   {% if actual %}{% include "expedientes/_datos.html" %}{% else %}{% include "expedientes/_revision.html" %}{% endif %}
+  {% if leyendo %}{% include "expedientes/_escaneo.html" %}{% endif %}
   {% if hoja %}{% include "expedientes/_visor.html" %}{% endif %}
 </div>
 {% endwith %}

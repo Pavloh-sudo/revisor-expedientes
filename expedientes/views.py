@@ -121,8 +121,15 @@ def detalle(request, pk):
     panel = _panel_documento if actual else _panel_revision
     contexto["dudosos"] = {f["documento"] for o in contexto["pendientes"] for f in o.origenes}
     contexto |= panel(contexto, request.GET)
+    # Lo que se está leyendo: todo el expediente o solo el documento elegido.
+    contexto["leyendo"] = documentos if contexto["en_proceso"] else []
+    if actual:
+        contexto["leyendo"] = [actual] if actual.en_proceso else []
     plantilla = "_trabajo" if request.htmx else "detalle"
-    return render(request, f"expedientes/{plantilla}.html", contexto)
+    respuesta = render(request, f"expedientes/{plantilla}.html", contexto)
+    if request.htmx.trigger == "trabajo" and not contexto["leyendo"]:
+        respuesta["HX-Reswap"] = "outerHTML transition:true"  # terminó: ahora sí con fundido
+    return respuesta
 
 
 def _elegir(objetos, pk):
@@ -226,9 +233,10 @@ def corregir_observacion(request, pk):
 @require_GET
 def pagina_png(request, pk, numero):
     documento = get_object_or_404(Documento, pk=pk)
+    escala = 0.5 if "chica" in request.GET else 2
     try:
         with documento.archivo.open("rb") as archivo:
-            imagen = dibujar_pagina(archivo.read(), numero)
+            imagen = dibujar_pagina(archivo.read(), numero, escala)
     except PdfNoLegible as e:
         raise Http404 from e
     return HttpResponse(

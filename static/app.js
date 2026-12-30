@@ -93,6 +93,67 @@ for (const aviso of document.querySelectorAll('.aviso-flotante:not([data-nivel="
   setTimeout(cerrar, 12000);
 }
 
+// Una línea une el dato elegido con el lugar de la página de donde salió.
+function trazarHilo(animar) {
+  const trabajo = document.getElementById("trabajo");
+  trabajo?.querySelector(".hilo")?.remove();
+  const dato = trabajo?.querySelector(".fila[aria-current] mark")?.getClientRects()[0];
+  const cita = trabajo?.querySelector(".marca-texto");
+  if (!dato || !cita || matchMedia("(max-width: 60rem)").matches) return;
+  const base = trabajo.getBoundingClientRect();
+  const fin = { x: cita.offsetLeft + cita.offsetParent.getBoundingClientRect().left - base.left - 4 };
+  fin.y = cita.offsetParent.getBoundingClientRect().top + cita.offsetTop + cita.offsetHeight / 2 - base.top;
+  const ini = { x: dato.right - base.left + 4, y: dato.top + dato.height / 2 - base.top };
+  const medio = Math.max((fin.x - ini.x) * 0.55, 40);
+  trabajo.insertAdjacentHTML("beforeend", `<svg class="hilo${animar ? " animado" : ""}" aria-hidden="true">
+    <path pathLength="1" d="M${ini.x} ${ini.y} C${ini.x + medio} ${ini.y} ${fin.x - medio} ${fin.y} ${fin.x} ${fin.y}"/>
+    <circle cx="${fin.x}" cy="${fin.y}" r="4"/></svg>`);
+}
+// Durante el fundido la línea quedaría debajo de los paneles: se dibuja al terminar.
+function trazarAlTerminar() {
+  document.querySelector(".hilo")?.remove();
+  const fundido = document.activeViewTransition?.finished.catch(() => {});
+  Promise.all([fundido, document.fonts.ready]).then(() => trazarHilo(true));
+}
+addEventListener("pageshow", trazarAlTerminar);
+let cuadro;
+for (const evento of ["scroll", "resize"]) {
+  addEventListener(evento, () => {
+    cancelAnimationFrame(cuadro);
+    cuadro = requestAnimationFrame(() => trazarHilo(false));
+  }, { passive: true });
+}
+
+// Miniaturas: la que está bajo el cursor crece y sus vecinas la acompañan en curva de campana.
+const quieto = matchMedia("(prefers-reduced-motion: reduce)");
+document.addEventListener("pointermove", (e) => {
+  const tira = e.pointerType === "mouse" && !quieto.matches && e.target.closest?.(".tira");
+  for (const a of document.querySelectorAll(".tira a")) {
+    if (!tira) { a.style.removeProperty("--s"); continue; }
+    const r = a.getBoundingClientRect();
+    const d = (e.clientX - (r.left + r.width / 2)) / 70;
+    a.style.setProperty("--s", (1 + 0.8 * Math.exp(-d * d)).toFixed(3));
+  }
+});
+
+// Las pestañas del renglón elegido viajan a la columna de documentos, y regresan.
+function nombrarPestanas(url, transicion) {
+  const pk = url && new URL(url).pathname.match(/^\/expedientes\/(\d+)\/$/)?.[1];
+  const pestanas = document.querySelectorAll(`#expediente-${pk || 0} [data-doc]`);
+  for (const p of pestanas) p.style.viewTransitionName = `doc-${p.dataset.doc}`;
+  transicion.finished.catch(() => {}).finally(() => {
+    for (const p of pestanas) p.style.viewTransitionName = "";
+  });
+}
+addEventListener("pageswap", (e) => {
+  if (e.viewTransition) nombrarPestanas(e.activation?.entry?.url, e.viewTransition);
+});
+addEventListener("pagereveal", (e) => {
+  if (!e.viewTransition) return;
+  e.viewTransition.ready.catch(() => {}); // el navegador puede saltársela
+  nombrarPestanas(window.navigation?.activation?.from?.url, e.viewTransition);
+});
+
 let irAPagina = false;
 document.addEventListener("click", (e) => {
   irAPagina = Boolean(e.target.closest("[data-ver-pagina]"));
@@ -103,4 +164,5 @@ document.addEventListener("htmx:afterSettle", () => {
     document.getElementById("visor")?.scrollIntoView({ block: "start" });
   }
   irAPagina = false;
+  trazarAlTerminar();
 });

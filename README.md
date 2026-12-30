@@ -2,6 +2,11 @@
 
 Subes los documentos de un mismo asunto y la aplicación saca sus datos y avisa qué falta o qué no coincide. Cada dato se puede ver resaltado en la página de donde salió.
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="capturas/revision-dark.webp">
+  <img src="capturas/demo.webp" width="1020" alt="Al abrir un expediente se ve que el total de la factura no coincide con la cotización. Una línea une cada valor con el lugar de la página de donde salió.">
+</picture>
+
 Todos los documentos de ejemplo son inventados.
 
 ## Qué hace hoy
@@ -12,6 +17,8 @@ Todos los documentos de ejemplo son inventados.
 - Comprueba con código que cada dato esté en la página citada. Si no, lo deja por revisar.
 - Revisa con reglas documentos faltantes, sumas, totales, RFC, nombres, domicilios y vigencias.
 - Una persona confirma, corrige o descarta cada observación, y queda en el historial.
+- Toda decisión se puede deshacer.
+- Filtra y busca expedientes, y se puede usar solo con el teclado.
 - Registra modelo, tokens, costo estimado y duración de cada lectura.
 
 Aún no responde preguntas, no tiene inicio de sesión y no lee escaneos.
