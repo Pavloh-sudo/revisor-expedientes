@@ -112,7 +112,9 @@ def calificar_respuesta(pregunta, caso):
         return {"correcta": True, "cita": None}  # no hay nada que citar
     dijo = contesto and bool(caso.dice) and all(_dice(texto, v) for v in caso.dice)
     citas = {_citado(c) for f in pregunta.frases for c in f["citas"]}
-    return {"correcta": dijo, "cita": bool(citas & set(caso.cita)) if dijo else None}
+    if not dijo or not caso.cita:
+        return {"correcta": dijo, "cita": None}
+    return {"correcta": True, "cita": bool(citas & set(caso.cita))}
 
 
 # --- Correr ---------------------------------------------------------------

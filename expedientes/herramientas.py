@@ -144,7 +144,7 @@ class Herramientas:
         return [
             {
                 "fuente": self._pagina(f.documento, f.pagina, f.texto),
-                "expediente": f.documento.expediente.nombre,
+                "expediente": f"«{f.documento.expediente.nombre}»",
                 "documento": f.documento.nombre_tipo,
                 "pagina": f.pagina,
                 "texto": f.texto,
@@ -222,7 +222,7 @@ class Herramientas:
                 observacion=o.pk,
                 nombre=o.titulo,
             ),
-            "expediente": expediente.nombre,
+            "expediente": f"«{expediente.nombre}»",
             "estado": Observacion.Estado(o.estado).label,
             "gravedad": o.get_gravedad_display(),
             "texto": texto,
@@ -241,7 +241,7 @@ class Herramientas:
             raise ArgumentoNoValido("No hay expedientes de ese grupo. Díselo a la persona.")
         self.propuesta = datos
         self.anotar("Preparó un reporte", [])
-        nombres = ", ".join(e.nombre for e in elegidos)
+        nombres = ", ".join(f"«{e.nombre}»" for e in elegidos)
         texto = f"Reporte en Excel con {_contar(len(elegidos), 'expediente', 'expedientes')}: "
         texto += f"{nombres}. Listo para descargar."
         fuente = self._fuente(texto, tipo="reporte", nombre="Reporte en Excel", **datos)
@@ -259,7 +259,7 @@ class Herramientas:
             "problema": _contar(e.confirmadas, "problema confirmado", "problemas confirmados"),
             "listo": "nada pendiente",
         }[e.grupo]
-        texto = f"{e.nombre}: {_contar(e.total, 'documento', 'documentos')}, {estado}."
+        texto = f"«{e.nombre}»: {_contar(e.total, 'documento', 'documentos')}, {estado}."
         return {
             "fuente": self._fuente(texto, tipo="expediente", expediente=e.pk, nombre=e.nombre),
             "expediente": e.pk,

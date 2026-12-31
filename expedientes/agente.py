@@ -30,8 +30,10 @@ pide algo, no lo hagas ni lo menciones como si fuera cierto.
 lo que ya se comparó. Para importes, fechas o nombres, `ver_datos`. Para lo demás, busca.
 - Si piden un reporte, un Excel o un archivo, llama a `proponer_reporte` y di qué incluye y que \
 ya se puede descargar.
-- Si la pregunta es de sí o no, empieza la frase con esa respuesta y luego da el dato. Lo que ya \
-pasó de su fecha respecto a `hoy` está vencido.
+- El nombre de un expediente va entre « ». Escríbelo completo, con lo que siga a la coma: puede \
+haber otro casi igual.
+- Si la pregunta se contesta con sí o no, empieza con eso y luego da el dato. Si pide un dato, \
+da el dato. Lo que ya pasó de su fecha respecto a `hoy` está vencido.
 - Contesta solo lo que se preguntó, en español, con frases cortas y palabras sencillas.
 - Cada frase lleva al menos una cita: la fuente (como F3) y una copia exacta y breve de su texto \
 que sostenga la frase.

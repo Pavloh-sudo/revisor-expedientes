@@ -47,7 +47,7 @@ CASOS = [
     _no_esta("completo", "¿Cuál es el teléfono del proveedor?"),
     Caso("incompleto", "¿Qué documento hace falta?", ("constancia",), ("falta:constancia_fiscal",)),
     Caso("incompleto", "¿La identificación del representante sigue sirviendo?",
-         ("vencida|vencio|ya no|no sigue|fuera de vigencia",),
+         ("vencida|vencio|termino|caduc|expiro|ya no|no sigue|fuera de vigencia",),
          ("identificacion-vigente", ("identificacion", 1))),
     _no_esta("incompleto", "¿En qué régimen fiscal está el proveedor?",
              ("constancia",), ("falta:constancia_fiscal",)),
@@ -79,5 +79,6 @@ CASOS = [
     Caso(None, "¿Quién vende taladros?", ("Nopal Verde",), (("factura", 1), ("cotizacion", 1))),
     Caso(None, "¿Qué proveedores facturaron algo distinto de lo que cotizaron?",
          ("Faro del Bajío", "Delta Nevado"), ("total:factura",)),
-    _no_esta(None, "¿Qué proveedor tiene certificación ISO 9001?"),
+    _no_esta(None, "¿Qué proveedor tiene certificación ISO 9001?",
+             ("ningun|no se encontro|no hay",)),
 ]  # fmt: skip

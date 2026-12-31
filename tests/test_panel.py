@@ -8,6 +8,7 @@ from django.utils import timezone
 from openpyxl import load_workbook
 
 from expedientes import reporte
+from expedientes.herramientas import Herramientas
 from expedientes.models import (
     Cuenta,
     DatoExtraido,
@@ -159,3 +160,11 @@ def test_las_plantillas_no_llevan_codigo_en_linea(settings):
     """La política de contenido lo bloquea en el navegador."""
     for plantilla in (settings.BASE_DIR / "templates").rglob("*.html"):
         assert not re.search(r"\son[a-z]+=|hx-on|javascript:|<script>", plantilla.read_text())
+
+
+def test_los_nombres_llegan_completos_al_modelo(cuenta, dos):
+    """Hay nombres con coma: sin comillas, el modelo los recorta y confunde dos expedientes."""
+    dos.filter(nombre="Suministros Ceiba Azul").update(nombre="Ceiba, con diferencias")
+    herramientas = Herramientas(Pregunta(dueno=cuenta, texto="x"), lambda *_: None)
+    for accion in ("proponer_reporte", "listar_expedientes", "listar_observaciones"):
+        assert "«Ceiba, con diferencias»" in str(herramientas.usar(accion, {}))

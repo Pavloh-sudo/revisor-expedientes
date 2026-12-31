@@ -128,3 +128,20 @@ def test_un_error_del_servicio_no_cuenta_como_no_encontrado(leido):
 def test_textos_sin_acentos():
     assert _dice("Avisar con TREINTA DÍAS", "treinta dias|30 dias")
     assert sin_acentos("Días") == "dias"
+
+
+@pytest.mark.parametrize(
+    ("pregunta", "respuesta", "bien"),
+    [
+        ("identificación del representante sigue", "No, porque terminó el 31/12/2025.", True),
+        ("identificación del representante sigue", "Tiene una vigencia del 31/12/2025.", False),
+        ("ISO 9001", "No se encontró ningún proveedor con esa certificación.", True),
+        ("ISO 9001", "Herramientas Nopal Verde.", False),
+        ("le falta la constancia", "A Herramientas Nopal Verde.", False),
+    ],
+)
+def test_respuestas_vistas_al_medir(pregunta, respuesta, bien):
+    caso = next(c for c in CASOS if pregunta in c.texto)
+    frases = [{"texto": respuesta, "citas": []}]
+    hecha = Pregunta(estado=Pregunta.Estado.LISTA, frases=frases)
+    assert calificar_respuesta(hecha, caso)["correcta"] is bien
