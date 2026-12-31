@@ -2,7 +2,7 @@
 <ul class="escaneo" role="list" aria-hidden="true" {% if leyendo|length == 1 %}data-sola{% endif %}>
   {% for d in leyendo %}
     <li id="hoja-{{ d.pk }}-{{ d.estado }}" hx-preserve data-estado="{{ d.estado }}">
-      <span class="papel"><img src="{% url 'pagina' d.pk 1 %}?chica" alt="" width="306" height="396" onerror="this.remove()"></span>
+      <span class="papel"><img src="{% url 'pagina' d.pk 1 %}?chica" alt="" width="306" height="396"></span>
       <span class="rotulo">{% if d.estado == "listo" %}{{ d.nombre_tipo }}{% else %}{{ d.nombre }}{% endif %}</span>
     </li>
   {% endfor %}

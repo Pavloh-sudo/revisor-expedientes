@@ -6,6 +6,7 @@ from django.db.models import Q
 
 from .busqueda import buscar
 from .models import Expediente, Observacion
+from .reporte import elegir
 from .templatetags.formato import como
 
 MAX_FILAS = 100
@@ -44,6 +45,15 @@ EXPEDIENTES = (
     "listar_expedientes",
     "Todos los expedientes con su número, avance y observaciones por resolver.",
 )
+REPORTE = (
+    "proponer_reporte",
+    "Prepara un Excel con expedientes, observaciones y datos. No lo genera: la persona decide.",
+)
+CUALES = {
+    "type": "string",
+    "enum": ["todos", "resolver", "problema", "listo", "error"],
+    "description": "todos, por resolver, con problemas confirmados, sin pendientes o con error.",
+}
 
 
 def esquemas(un_expediente):
@@ -54,6 +64,7 @@ def esquemas(un_expediente):
         _esquema(*BUSCAR, ("texto",), texto=_TEXTO, **donde),
         _esquema(*DATOS, pide, **donde),
         _esquema(*OBSERVACIONES, **donde),  # sin expediente, las de todos
+        _esquema(*REPORTE, **({} if un_expediente else {"cuales": CUALES})),
     ]
     return propias if un_expediente else [_esquema(*EXPEDIENTES), *propias]
 
@@ -82,6 +93,7 @@ class Herramientas:
         self.permitidos = Expediente.objects.de(pregunta.dueno_id)
         self.anotar = anotar  # anotar(acción, páginas): lo que ve la persona
         self.fuentes = {}
+        self.propuesta = None
         self._claves = {}
 
     def usar(self, nombre, argumentos):
@@ -89,6 +101,7 @@ class Herramientas:
             "buscar_en_documentos": self.buscar_en_documentos,
             "ver_datos": self.ver_datos,
             "listar_observaciones": self.listar_observaciones,
+            "proponer_reporte": self.proponer_reporte,
         }
         if not self.alcance:
             funciones["listar_expedientes"] = self.listar_expedientes
@@ -214,6 +227,25 @@ class Herramientas:
             "gravedad": o.get_gravedad_display(),
             "texto": texto,
         }
+
+    def proponer_reporte(self, argumentos):
+        cuales = argumentos.get("cuales") or "todos"
+        if self.alcance:
+            datos = {"expediente": self.alcance.pk}
+        elif cuales in CUALES["enum"]:
+            datos = {"ver": "" if cuales == "todos" else cuales}
+        else:
+            raise ArgumentoNoValido("Ese grupo no existe.")
+        elegidos = elegir(self.pregunta.dueno_id, **datos)
+        if not elegidos:
+            raise ArgumentoNoValido("No hay expedientes de ese grupo. Díselo a la persona.")
+        self.propuesta = datos
+        self.anotar("Preparó un reporte", [])
+        nombres = ", ".join(e.nombre for e in elegidos)
+        texto = f"Reporte en Excel con {_contar(len(elegidos), 'expediente', 'expedientes')}: "
+        texto += f"{nombres}. Listo para descargar."
+        fuente = self._fuente(texto, tipo="reporte", nombre="Reporte en Excel", **datos)
+        return [{"fuente": fuente, "texto": texto}]
 
     def listar_expedientes(self, _argumentos):
         self.anotar("Consultó la lista de expedientes", [])

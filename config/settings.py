@@ -1,4 +1,5 @@
 import os
+from decimal import Decimal
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -121,6 +122,9 @@ DETRAS_DE_PROXY = os.environ.get("DETRAS_DE_PROXY") == "1"
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 GEMINI_MODEL_VECTORES = os.environ.get("GEMINI_MODEL_VECTORES") or "gemini-embedding-2"
+
+# Tope del costo estimado de un día, sumando todas las cuentas
+LIMITE_DIARIO_USD = Decimal(os.environ.get("LIMITE_DIARIO_USD") or "0.50")
 
 LOGGING = {
     "version": 1,

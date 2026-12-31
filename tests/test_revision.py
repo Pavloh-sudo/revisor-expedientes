@@ -3,25 +3,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from ejemplos.generador import EJEMPLOS, esperado
+from ejemplos.generador import EJEMPLOS, MEDICION, esperado
 from expedientes.alta_proveedor import ALTA_PROVEEDOR
 from expedientes.models import DatoExtraido, Observacion
 from expedientes.revision import DecisionNoValida, corregir, decidir, evaluar, revisar, validar
 
 HOY = date(2026, 12, 30)
-ESPERADO = {
-    "completo": set(),
-    "completo-2": set(),
-    "total-distinto": {"total:factura"},
-    "incompleto": {"falta:constancia_fiscal", "identificacion-vigente"},
-    "rfc-distinto": {"rfc:factura", "domicilio:comprobante_domicilio"},
-}
 
 
 def documentos(clave, **cambios):
     """Documentos ya leídos, sin base de datos. `cambios`: factura__total="1"."""
     lista = []
-    for i, (tipo, campos) in enumerate(esperado(EJEMPLOS[clave]).items(), 1):
+    for i, (tipo, campos) in enumerate(esperado(MEDICION[clave]).items(), 1):
         valores = {c: v for c, (v, _) in campos.items()}
         for ruta, valor in cambios.items():
             t, c = ruta.split("__")
@@ -44,10 +37,9 @@ def reglas(docs, hoy=HOY):
     return {h.regla for h in evaluar(ALTA_PROVEEDOR, docs, hoy)}
 
 
-@pytest.mark.parametrize("clave", EJEMPLOS)
+@pytest.mark.parametrize("clave", MEDICION)
 def test_detecta_justo_los_errores_sembrados(clave):
-    assert reglas(documentos(clave)) == ESPERADO[clave]
-    assert len(ESPERADO[clave]) == len(EJEMPLOS[clave].errores)
+    assert reglas(documentos(clave)) == set(MEDICION[clave].errores)
 
 
 @pytest.mark.parametrize(

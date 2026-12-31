@@ -1,0 +1,60 @@
+<div id="medicion" class="medicion" {% if medicion.corriendo %}hx-get="{% url 'aciertos' %}?vista={{ version }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+{% if not medicion %}
+  <section class="vacio">
+    <h2>Todavía no hay una medición</h2>
+    <p>Se hace con un comando y tarda unos diez minutos. Los resultados aparecen aquí conforme avanza.</p>
+    <p><code>docker compose exec web python manage.py medir</code></p>
+  </section>
+{% else %}
+  <p class="cuando" role="status">
+    {% if medicion.corriendo %}<strong>Midiendo ahora.</strong> Falta{{ faltan|pluralize:",n" }} {{ faltan }} de {{ medicion.por_leer|add:medicion.por_preguntar }} pruebas.
+    {% else %}Medido el <time datetime="{{ medicion.creada|date:'c' }}">{{ medicion.creada|date:"j \d\e F \d\e Y"|lower }}</time> con <span translate="no">{{ medicion.modelo }}</span>. Una casilla es una prueba.{% endif %}
+  </p>
+  <div class="tiras">
+    {% for t in tiras %}
+      <section class="medida" aria-labelledby="medida-{{ forloop.counter }}">
+        <h2 id="medida-{{ forloop.counter }}">{{ t.nombre }}</h2>
+        <p class="medida-total">{% if t.total %}<strong>{{ t.bien }}</strong> de {{ t.total }}{% else %}<span class="tenue">En espera</span>{% endif %}</p>
+        <p class="tenue">{{ t.que_es }}</p>
+        <div class="medida-grupos">
+          {% for g in t.grupos %}
+            <div class="grupo">
+              <p>{{ g.nombre }}, {{ g.bien }} de {{ g.casillas|length }}</p>
+              <div class="casillas" aria-hidden="true">{% for c in g.casillas %}<i {% if not c.bien %}data-mal{% endif %} {% if c.nueva %}data-nueva style="--n:{{ forloop.counter0 }}"{% endif %}></i>{% endfor %}</div>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
+  </div>
+  <div class="dos">
+    <section aria-labelledby="fallas">
+      <h2 id="fallas">{% if fallas %}Qué falló{% elif medicion.corriendo %}Sin fallas hasta ahora{% else %}No hubo fallas{% endif %}</h2>
+      <ul class="fallas" role="list">
+        {% for f in fallas %}
+          <li>
+            <p class="falla-tipo" {% if f.grave %}data-grave{% endif %}>{{ f.tipo }}</p>
+            <h3>{{ f.que }}</h3>
+            <p class="tenue">{{ f.donde }}</p>
+            {% if f.obtuvo %}<p>{% if f.esperaba %}Esperaba <strong>{{ f.esperaba }}</strong> y obtuvo <strong>{{ f.obtuvo }}</strong>.{% else %}Contestó: {{ f.obtuvo }}{% endif %}</p>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+    <aside class="metodo">
+      <h2>Cómo se mide</h2>
+      <p>El comando sube expedientes inventados, los lee, los revisa y hace preguntas, igual que una persona. El código compara cada resultado con la respuesta conocida.</p>
+      <p>El <strong>formato nuevo</strong> usa otras palabras y otro orden. Se cuenta aparte: el sistema se construyó sin verlo y después solo se corrigieron las fechas abreviadas.</p>
+      <p>Lo más delicado es un dato mal leído que pasa sin aviso: hubo <strong>{{ resumen.sin_aviso }}</strong>. También hubo <strong>{{ resumen.falsas }}</strong> falsa{{ resumen.falsas|pluralize }} alarma{{ resumen.falsas|pluralize }}.</p>
+      {% if medicion.lecturas %}<p>Leer un expediente cuesta {{ resumen.expediente.costo|floatformat:4 }} dólares y {{ resumen.expediente.segundos|floatformat:0 }} segundos de modelo.{% if medicion.respuestas %} Una pregunta, {{ resumen.pregunta.costo|floatformat:4 }} dólares y {{ resumen.pregunta.segundos|floatformat:0 }} segundos.{% endif %}</p>{% endif %}
+      <p class="tenue">Son pocos casos e inventados: dicen si un cambio mejora o empeora, no cuánto acertará con documentos reales.</p>
+      {% if anteriores %}
+        <h3>Mediciones anteriores</h3>
+        <ul class="anteriores" role="list">
+          {% for a in anteriores %}<li><time datetime="{{ a.medicion.creada|date:'c' }}">{{ a.medicion.creada|date:"j M, H:i"|lower }}</time>: {{ a.datos.0 }} de {{ a.datos.1 }} datos, {{ a.errores.0 }} de {{ a.errores.1 }} errores, {{ a.respuestas.0 }} de {{ a.respuestas.1 }} respuestas</li>{% endfor %}
+        </ul>
+      {% endif %}
+    </aside>
+  </div>
+{% endif %}
+</div>

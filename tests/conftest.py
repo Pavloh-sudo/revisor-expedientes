@@ -3,6 +3,7 @@ from django.core.cache import cache
 from django.test import Client
 
 from ejemplos.generador import EJEMPLOS, generar
+from expedientes.alta_proveedor import ALTA_PROVEEDOR
 from expedientes.models import Cuenta, Expediente, TipoExpediente
 
 
@@ -22,6 +23,15 @@ def tareas_al_momento():
     app.conf.task_always_eager = True
     yield
     app.conf.task_always_eager = False
+
+
+@pytest.fixture
+def tipo(transactional_db):
+    # Las pruebas con transacciones reales vacían la base, incluido el tipo inicial.
+    TipoExpediente.objects.get_or_create(
+        clave="alta-proveedor",
+        defaults={"nombre": "Alta de proveedor", "definicion": ALTA_PROVEEDOR},
+    )
 
 
 @pytest.fixture(scope="session")

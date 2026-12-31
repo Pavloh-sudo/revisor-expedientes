@@ -307,6 +307,8 @@ class Pregunta(models.Model):
     pasos = models.JSONField(default=list)
     # [{"texto": frase, "citas": [{"tipo", ...}]}]. Vacía: no se encontró sustento.
     frases = models.JSONField(default=list)
+    # Reporte que propuso el agente: {"ver": grupo} o {"expediente": pk}. La persona lo descarga.
+    propuesta = models.JSONField(null=True, blank=True)
     error = models.CharField(max_length=300, blank=True, default="")
     creada = models.DateTimeField(auto_now_add=True)
     actualizada = models.DateTimeField(auto_now=True)
@@ -361,7 +363,30 @@ class LlamadaIA(models.Model):
     costo_estimado = models.DecimalField(max_digits=10, decimal_places=6, default=Decimal(0))
     duracion_ms = models.PositiveIntegerField(default=0)
     error = models.CharField(max_length=300, blank=True, default="")
-    creada = models.DateTimeField(auto_now_add=True)
+    creada = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ["-creada"]
+
+
+class Medicion(models.Model):
+    """Una corrida contra expedientes y preguntas de respuesta conocida."""
+
+    modelo = models.CharField(max_length=60)
+    creada = models.DateTimeField(auto_now_add=True)
+    actualizada = models.DateTimeField(auto_now=True)
+    terminada = models.DateTimeField(null=True, blank=True)
+    # Un renglón por expediente y otro por pregunta. Se agregan conforme terminan.
+    lecturas = models.JSONField(default=list)
+    respuestas = models.JSONField(default=list)
+    por_leer = models.PositiveSmallIntegerField(default=0)
+    por_preguntar = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-pk"]
+
+    @property
+    def corriendo(self):
+        """Falso si terminó o si el comando se cerró a la mitad."""
+        limite = timezone.now() - timedelta(minutes=10)
+        return not self.terminada and self.actualizada > limite

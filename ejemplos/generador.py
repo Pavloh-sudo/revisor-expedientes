@@ -24,7 +24,9 @@ class Ejemplo:
     nombre: str
     descripcion: str
     documentos: dict  # tipo -> {campo: valor}
-    errores: list = field(default_factory=list)  # lo que la fase 2 debe detectar
+    # Lo que la revisión debe detectar: {clave de la regla: cómo se dice}
+    errores: dict = field(default_factory=dict)
+    formato: str = "conocido"
 
 
 def _base(empresa, rfc, representante, calle, partidas, inicio, folio):
@@ -123,32 +125,100 @@ def _ejemplos():
         Ejemplo("completo-2", "Herramientas Nopal Verde", "Otro proveedor sin errores", nopal),
         Ejemplo(
             "total-distinto", "Rótulos El Faro del Bajío", "La factura no cuadra con la cotización",
-            total_distinto, ["El total de la factura no coincide con la cotización"],
+            total_distinto,
+            {"total:factura": "El total de la factura no coincide con la cotización"},
         ),
         Ejemplo(
             "incompleto", "Herramientas Nopal Verde, incompleto",
             "Falta un documento y otro ya venció", incompleto,
-            ["Falta la constancia fiscal", "La identificación está vencida"],
+            {
+                "falta:constancia_fiscal": "Falta la constancia fiscal",
+                "identificacion-vigente": "La identificación está vencida",
+            },
         ),
         Ejemplo(
             "rfc-distinto", "Suministros Ceiba Azul, con diferencias",
             "El RFC y el domicilio cambian entre documentos", rfc_distinto,
-            ["El RFC de la factura no coincide", "El domicilio no coincide con la constancia"],
+            {
+                "rfc:factura": "El RFC de la factura no coincide",
+                "domicilio:comprobante_domicilio": "El domicilio no coincide con la constancia",
+            },
         ),
     ]  # fmt: skip
 
 
 EJEMPLOS = {e.clave: e for e in _ejemplos()}
 
+
+def _otros():
+    """Con el formato que no se usó al construir el sistema: sirve para medirlo sin ventaja."""
+    puma = _base(
+        "Empaques Puma de Cartón, S.A. de C.V.", "EPC170911RT5", "Joaquín Beltrán Nava",
+        "Privada Nogal 31, Colonia Fantasía, Toluca",
+        [("Caja corrugada grande", 500, "18.40"), ("Cinta para empaque", 120, "32.50"),
+         ("Película estirable", 30, "210.00")],
+        date(2026, 11, 16), 1215,
+    )  # fmt: skip
+    delta = _base(
+        "Refrigeración Delta Nevado, S.A. de C.V.", "RDN200218HG3", "Lucía Ferrer Montes",
+        "Boulevard Escarcha 700, Colonia Supuesta, Pachuca",
+        [("Compresor de medio caballo", 4, "3875.00"), ("Termostato digital", 9, "640.00")],
+        date(2026, 10, 5), 1260,
+    )  # fmt: skip
+    lince = _base(
+        "Pinturas Lince Dorado, S.A. de C.V.", "PLD161130VB8", "Octavio Reyna Salas",
+        "Calle Ocre 85, Colonia Irreal, Morelia",
+        [("Cubeta de esmalte blanco", 22, "1150.00"), ("Brocha de cuatro pulgadas", 60, "48.00")],
+        date(2026, 10, 20), 1298,
+    )  # fmt: skip
+
+    suma_mal = deepcopy(delta)
+    # 21,260.00 + 3,401.60 = 24,661.60: el total trae dos cifras cambiadas de lugar.
+    suma_mal["factura"]["total"] = Decimal("24616.60")
+
+    otra_persona = deepcopy(lince)
+    otra_persona["identificacion"]["nombre"] = "Octavio Reyes Salas"
+    del otra_persona["cotizacion"]["folio"]
+
+    return [
+        Ejemplo("otro-completo", "Empaques Puma de Cartón", "", puma, formato="otro"),
+        Ejemplo(
+            "otro-suma", "Refrigeración Delta Nevado", "", suma_mal,
+            {
+                "suma-factura": "La suma de la factura no cuadra",
+                "total:factura": "El total de la factura no coincide con la cotización",
+            },
+            "otro",
+        ),
+        Ejemplo(
+            "otro-persona", "Pinturas Lince Dorado", "", otra_persona,
+            {
+                "representante:contrato": "Firma alguien distinto de la identificación",
+                "sin-dato:cotizacion.folio": "La cotización no trae folio",
+            },
+            "otro",
+        ),
+    ]  # fmt: skip
+
+
+MEDICION = EJEMPLOS | {e.clave: e for e in _otros()}
+
 # En qué página queda cada dato. Todo lo demás está en la 1.
-PAGINAS = {("contrato", "fecha_inicio"): 2, ("contrato", "fecha_fin"): 2, ("contrato", "monto"): 3}
+PAGINAS = {
+    "conocido": {
+        ("contrato", "fecha_inicio"): 2,
+        ("contrato", "fecha_fin"): 2,
+        ("contrato", "monto"): 3,
+    },
+    "otro": {("contrato", "monto"): 2, ("contrato", "representante"): 2},
+}
 
 
 def esperado(ejemplo):
     """{tipo: {campo: (valor como texto, página)}}"""
     return {
         tipo: {
-            campo: (str(valor), PAGINAS.get((tipo, campo), 1))
+            campo: (str(valor), PAGINAS[ejemplo.formato].get((tipo, campo), 1))
             for campo, valor in datos.items()
             if campo != "partidas"
         }
@@ -158,8 +228,11 @@ def esperado(ejemplo):
 
 def generar(ejemplo):
     """Devuelve {nombre de archivo: bytes del PDF}."""
+    from .otro_formato import PLANTILLAS as OTRAS
+
+    plantillas = OTRAS if ejemplo.formato == "otro" else PLANTILLAS
     return {
-        f"{tipo.replace('_', '-')}.pdf": _pdf(PLANTILLAS[tipo](datos), COLORES[tipo])
+        f"{tipo.replace('_', '-')}.pdf": _pdf(plantillas[tipo](datos), COLORES[tipo])
         for tipo, datos in ejemplo.documentos.items()
     }
 

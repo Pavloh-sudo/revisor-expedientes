@@ -14,6 +14,9 @@ MESES = {
         1,
     )
 }
+MESES |= {nombre[:3]: n for nombre, n in MESES.items()} | {"sept": 9}
+# 7 de septiembre de 2026, 07-sep-2026, 7 sep. 2026, 1o de octubre del 2026
+FECHA_CON_MES = re.compile(r"\b(\d{1,2})o?[\s/.-]+(?:de )?([a-z]{3,10})[\s/.-]+(?:del? )?(\d{4})\b")
 RFC = re.compile(r"[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}")
 
 
@@ -32,11 +35,7 @@ def fechas(texto):
     texto = normalizar(texto)
     partes = [(a, m, d) for a, m, d in re.findall(r"\b(\d{4})-(\d\d)-(\d\d)\b", texto)]
     partes += [(a, m, d) for d, m, a in re.findall(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b", texto)]
-    partes += [
-        (a, MESES[m], d)
-        for d, m, a in re.findall(r"\b(\d{1,2}) de ([a-z]+) del? (\d{4})\b", texto)
-        if m in MESES
-    ]
+    partes += [(a, MESES[m], d) for d, m, a in FECHA_CON_MES.findall(texto) if m in MESES]
     halladas = set()
     for a, m, d in partes:
         try:

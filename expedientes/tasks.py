@@ -161,9 +161,8 @@ def responder_pregunta(self, pregunta_id):
         pregunta.error = "Ocurrió un error inesperado al responder."
     if pregunta.error:
         pregunta.estado = Pregunta.Estado.ERROR
-    preguntas.update(
-        estado=pregunta.estado, frases=pregunta.frases, error=pregunta.error, pasos=pregunta.pasos
-    )
+    campos = ("estado", "frases", "error", "pasos", "propuesta")
+    preguntas.update(**{c: getattr(pregunta, c) for c in campos})
 
 
 @shared_task

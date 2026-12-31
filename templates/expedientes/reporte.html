@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Reporte en Excel{% endblock %}
+{% block contenido %}
+<a class="regresar" href="{% url 'lista' %}"><span aria-hidden="true">←</span> Expedientes</a>
+<h1>Reporte en Excel</h1>
+<nav class="filtros elegir-reporte" aria-label="Qué expedientes incluye">
+  <a href="{% url 'reporte' %}" {% if not ver %}aria-current="true"{% endif %}>Todos <span>{{ total }}</span></a>
+  {% for clave, nombre, cuantos in opciones %}<a href="?ver={{ clave }}" {% if ver == clave %}aria-current="true"{% endif %}>{{ nombre }} <span>{{ cuantos }}</span></a>{% endfor %}
+</nav>
+<div class="dos">
+  {% include "expedientes/_reporte.html" %}
+  <section aria-labelledby="incluye">
+    <h2 id="incluye">Qué incluye</h2>
+    <ul class="incluidos" role="list">{% for e in reporte.expedientes %}<li><a href="{{ e.get_absolute_url }}">{{ e.nombre }}</a></li>{% endfor %}</ul>
+  </section>
+</div>
+{% endblock %}

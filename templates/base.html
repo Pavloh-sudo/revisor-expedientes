@@ -20,6 +20,8 @@
       {% with aqui=request.resolver_match.url_name %}
       <nav class="secciones" aria-label="Secciones">
         <a href="{% url 'lista' %}" {% if aqui == "lista" %}aria-current="page"{% endif %}>Expedientes</a>
+        <a href="{% url 'aciertos' %}" {% if aqui == "aciertos" %}aria-current="page"{% endif %}>Aciertos</a>
+        <a href="{% url 'consumo' %}" {% if aqui == "consumo" %}aria-current="page"{% endif %}>Consumo</a>
       </nav>
       {% endwith %}
     {% endif %}

@@ -184,3 +184,8 @@ document.addEventListener("htmx:afterSettle", () => {
   irAPagina = false;
   trazarAlTerminar();
 });
+
+// Un PDF dañado no tiene vista previa: queda la hoja en blanco.
+document.addEventListener("error", (e) => {
+  if (e.target.matches?.(".escaneo img")) e.target.remove();
+}, true);

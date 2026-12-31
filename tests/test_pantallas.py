@@ -11,18 +11,7 @@ from expedientes.models import (
     TipoExpediente,
 )
 
-pytestmark = pytest.mark.django_db(transaction=True)
-
-
-@pytest.fixture(autouse=True)
-def tipo(transactional_db):
-    # Las pruebas con transacciones reales vacían la base, incluido el tipo inicial.
-    from expedientes.alta_proveedor import ALTA_PROVEEDOR
-
-    TipoExpediente.objects.get_or_create(
-        clave="alta-proveedor",
-        defaults={"nombre": "Alta de proveedor", "definicion": ALTA_PROVEEDOR},
-    )
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("tipo")]
 
 
 def pdf(contenido, nombre="a.pdf"):

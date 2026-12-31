@@ -18,3 +18,9 @@ def como(valor, formato):
     except (InvalidOperation, ValueError):
         pass
     return valor
+
+
+@register.filter
+def unlocalize_num(valor):
+    """Número con punto decimal, para CSS y atributos."""
+    return f"{float(valor):.4f}"

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load humanize formato %}
+{% block titulo %}Consumo{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Consumo</h1>
+    <p class="tenue">Lo que costaría en la versión de pago. En la capa gratis no se cobra.</p>
+  </div>
+</div>
+<section class="limite" aria-labelledby="hoy">
+  <h2 id="hoy">Hoy, entre todas las cuentas</h2>
+  <p class="medida-total"><strong>{{ gastado|floatformat:3 }}</strong> de {{ limite|floatformat:2 }} dólares</p>
+  <div class="medidor" role="meter" aria-labelledby="hoy" aria-valuemin="0" aria-valuemax="{{ limite|unlocalize_num }}" aria-valuenow="{{ gastado|unlocalize_num }}"><i style="--parte:{{ usado|unlocalize_num }}%" {% if usado >= 80 %}data-alto{% endif %}></i></div>
+  <p class="tenue">{% if usado >= 100 %}Se llegó al límite. La lectura y las preguntas vuelven mañana.{% else %}Al llegar al límite, la aplicación deja de llamar al modelo hasta mañana.{% endif %}</p>
+</section>
+{% if not veces %}
+  <p>Tu cuenta todavía no usa la IA. Aquí verás cada llamada cuando leas un documento o hagas una pregunta.</p>
+{% else %}
+  <section class="por-dia" aria-labelledby="por-dia">
+    <h2 id="por-dia">Tus últimos 14 días</h2>
+    <ol class="barras" role="list">
+      {% for d in dias %}
+        <li tabindex="0" aria-label="{{ d.dia|date:'j \d\e F'|lower }}: {{ d.costo|floatformat:4 }} dólares en {{ d.veces }} llamadas">
+          <span class="globo" aria-hidden="true"><strong>{{ d.costo|floatformat:4 }} USD</strong>{{ d.dia|date:"j M"|lower }}, {{ d.veces|intcomma }} llamada{{ d.veces|pluralize }}</span>
+          <i style="--alto:{{ d.alto|unlocalize_num }}%;--n:{{ forloop.counter0 }}" {% if not d.veces %}data-vacia{% endif %}></i>
+          <span class="dia" aria-hidden="true">{% if forloop.last %}hoy{% else %}{{ d.dia|date:"j" }}{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+  <section aria-labelledby="en-que">
+    <h2 id="en-que">En qué se fue</h2>
+    <p class="tenue">{{ veces|intcomma }} llamada{{ veces|pluralize }}, {{ total|floatformat:4 }} dólares en total.</p>
+    <ul class="motivos" role="list">
+      {% for m in motivos %}
+        <li>
+          <h3>{{ m.nombre }}</h3>
+          <p class="motivo-costo">{{ m.costo|floatformat:4 }} USD</p>
+          <div class="medidor" aria-hidden="true"><i style="--parte:{{ m.parte|unlocalize_num }}%"></i></div>
+          <p class="tenue">{{ m.veces|intcomma }} llamada{{ m.veces|pluralize }}, {{ m.entrada|intcomma }} tokens de entrada y {{ m.salida|intcomma }} de salida. En promedio {{ m.segundos|floatformat:1 }} s.{% if m.errores %} <span class="falla-tipo">{{ m.errores }} con error</span>{% endif %}</p>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% if errores %}
+    <details class="historial errores">
+      <summary>Últimos errores</summary>
+      <ul role="list">{% for e in errores %}<li><time datetime="{{ e.creada|date:'c' }}">{{ e.creada|date:"j M, H:i"|lower }}</time>: <span class="nota">{{ e.error }}</span></li>{% endfor %}</ul>
+      <p class="tenue">Los errores de servicio se reintentan solos.</p>
+    </details>
+  {% endif %}
+{% endif %}
+{% endblock %}

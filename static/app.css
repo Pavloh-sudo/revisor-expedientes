@@ -425,3 +425,84 @@ span.cita { white-space: normal; }
 @media (prefers-reduced-motion: reduce) {
   .muestra *, .muestra *::after { animation: none !important; }
 }
+
+
+/* Aciertos: una casilla por prueba. La falla cambia de color y de forma. */
+.medicion { display: grid; gap: 2.5rem; }
+.medicion > .dos { margin-top: 0; }
+.cuando { max-width: 60ch; }
+.tiras { border-top: 1px solid var(--linea); }
+.medida { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(0, 3fr); gap: .15rem clamp(1.5rem, 4vw, 4rem); padding: 1.35rem 0; border-bottom: 1px solid var(--linea); }
+.medida > :not(.medida-grupos) { grid-column: 1; }
+.medida-total { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.medida-total strong { font-size: 2rem; line-height: 1.1; letter-spacing: -.02em; }
+.medida-grupos { grid-column: 2; grid-row: 1 / span 4; display: grid; gap: .9rem; align-content: start; }
+.grupo > p { color: var(--tenue); font-size: .9375rem; margin-bottom: .3rem; font-variant-numeric: tabular-nums; }
+.casillas { display: flex; flex-wrap: wrap; gap: 3px; }
+.casillas i { width: .8rem; height: 1.1rem; border-radius: .2rem .2rem 0 0; background: var(--bien); }
+.casillas i[data-mal] { background: linear-gradient(135deg, transparent 43%, var(--alerta) 43% 57%, transparent 57%); box-shadow: inset 0 0 0 2px var(--alerta); }
+.casillas i[data-nueva] { animation: sellar .4s calc(min(var(--n), 60) * 14ms) var(--suave) backwards; }
+@keyframes sellar { from { opacity: 0; translate: 0 -.5rem; scale: 1.5; } }
+.fallas { margin-top: 1rem; border-top: 1px solid var(--linea); }
+.fallas li { padding: .9rem 0; border-bottom: 1px solid var(--linea); overflow-wrap: anywhere; max-width: 65ch; }
+.falla-tipo { color: var(--duda); font-weight: 600; font-size: .9375rem; }
+.falla-tipo[data-grave] { color: var(--alerta); }
+.metodo { display: grid; gap: .75rem; max-width: 60ch; }
+.metodo h3 { margin-top: .75rem; }
+.anteriores { display: grid; gap: .35rem; color: var(--tenue); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+
+/* Consumo */
+.limite { max-width: 40rem; margin-bottom: 3rem; }
+.medidor { height: .6rem; margin: .5rem 0; border-radius: .3rem; background: var(--alto); overflow: hidden; }
+.medidor i { display: block; height: 100%; width: var(--parte); min-width: 3px; border-radius: inherit; background: var(--accion); animation: crecer-x .7s var(--suave); }
+.medidor i[data-alto] { background: var(--alerta); }
+@keyframes crecer-x { from { width: 0; } }
+.por-dia { margin-bottom: 3rem; max-width: 60rem; }
+.barras { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); height: 14rem; margin-top: 3rem; }
+.barras li { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: end; border-radius: .4rem; }
+.barras i { width: min(1.5rem, calc(100% - 2px)); height: var(--alto); min-height: 3px; border-radius: 4px 4px 0 0; background: var(--accion); transform-origin: bottom; animation: crecer-y .6s calc(var(--n) * 25ms) var(--suave) backwards; }
+.barras i[data-vacia] { height: 1px; min-height: 0; background: var(--linea); }
+.barras .dia { width: 100%; padding-top: .35rem; border-top: 1px solid var(--linea); text-align: center; color: var(--tenue); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.barras li:hover, .barras li:focus-visible { background: color-mix(in oklab, var(--accion), transparent 90%); }
+.globo { position: absolute; z-index: 1; bottom: calc(100% + .25rem); left: 50%; translate: -50% 0; display: grid; white-space: nowrap; padding: .4rem .75rem; border-radius: .5rem; background: var(--tinta); color: var(--mesa); font-size: .875rem; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.barras li:nth-child(-n+2) .globo { left: 0; translate: 0; }
+.barras li:nth-last-child(-n+2) .globo { left: auto; right: 0; translate: 0; }
+li:is(:hover, :focus-visible) > .globo { opacity: 1; }
+@keyframes crecer-y { from { transform: scaleY(0); } }
+.motivos { margin-top: 1rem; max-width: 60rem; border-top: 1px solid var(--linea); }
+.motivos li { display: grid; grid-template-columns: 1fr auto; padding: .9rem 0; border-bottom: 1px solid var(--linea); }
+.motivos :is(.medidor, .tenue) { grid-column: 1 / -1; }
+.motivo-costo { font-weight: 600; font-variant-numeric: tabular-nums; }
+.historial.errores { margin: 2rem 0 0; padding-inline: 0; max-width: 60rem; }
+@media (max-width: 60rem) {
+  .medida { grid-template-columns: minmax(0, 1fr); }
+  .medida-grupos { grid-column: 1; grid-row: auto; margin-top: .75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .casillas i, .medidor i, .barras i { animation: none !important; }
+}
+
+
+/* Reporte: tres hojas que se acomodan. En el chat la tarjeta se separa y espera a la persona. */
+.reporte { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.5rem; padding: 1.5rem; background: var(--hoja); border: 1px solid var(--linea); border-radius: .75rem; }
+.reporte p { margin-top: .25rem; }
+.reporte .boton { margin-top: 1rem; }
+.reporte[data-tarjeta] { margin: .5rem 0; box-shadow: 0 .75rem 2.5rem rgb(5 12 25 / .16); }
+.turno[data-recien] .reporte { animation: separar .6s .5s var(--suave) backwards; }
+@keyframes separar { from { opacity: 0; translate: 0 -1rem; scale: .97; box-shadow: 0 0 0 transparent; } }
+.libro { position: relative; width: 4rem; height: 5rem; margin-right: .75rem; }
+.libro i { position: absolute; inset: 0; border-radius: .3rem; border: 1px solid #b9c6d8; background: repeating-linear-gradient(transparent 0 .7rem, #d5deea .7rem calc(.7rem + 1px)), linear-gradient(90deg, transparent 1.2rem, #d5deea 1.2rem calc(1.2rem + 1px), transparent 0), #fff; translate: calc((2 - var(--n)) * .4rem) calc((2 - var(--n)) * -.35rem); animation: acomodar .5s calc(var(--n) * .1s) var(--suave) backwards; }
+.libro i:last-child { border-top: .55rem solid var(--bien); }
+@keyframes acomodar { from { opacity: 0; translate: 0 1rem; } }
+.elegir-reporte { margin-top: 1.25rem; }
+.incluidos { margin-top: .75rem; border-top: 1px solid var(--linea); }
+.incluidos li { border-bottom: 1px solid var(--linea); }
+.incluidos a { display: block; padding: .6rem 0; text-decoration: none; overflow-wrap: anywhere; }
+.incluidos a:hover { color: var(--accion); }
+@media (max-width: 40rem) {
+  .secciones { order: 1; flex-basis: 100%; }
+  .motor { order: 2; }
+  .marca { margin-right: auto; }
+  .reporte { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .reporte, .libro i { animation: none !important; } }

@@ -30,13 +30,14 @@
               {% for c in f.citas %}
                 {% if c.abre_pagina %}<a class="cita" id="cita-{{ c.clave }}" href="{{ direccion }}?cita={{ c.clave }}" hx-get="{{ direccion }}?cita={{ c.clave }}" hx-replace-url="true" data-ver-pagina title="{{ c.ayuda }}" {% if c.elegida %}aria-current="true"{% endif %}><mark>{{ c.nombre }}</mark></a>
                 {% elif c.enlace %}<a class="cita" href="{{ c.enlace }}" title="{{ c.ayuda }}"><mark>{{ c.nombre }}</mark></a>
-                {% else %}<span class="cita tenue">{{ c.nombre }} (ya no está)</span>{% endif %}
+                {% elif c.tipo != "reporte" %}<span class="cita tenue">{{ c.nombre }} (ya no está)</span>{% endif %}
               {% endfor %}
             </p>
           {% empty %}
             <p class="frase no-hallado">No lo encontré en {% if expediente %}los documentos de este expediente{% else %}los expedientes{% endif %}.</p>
             <p class="tenue">Prueba con otras palabras o revisa si falta subir un documento.</p>
           {% endfor %}
+          {% if p.reporte %}{% include "expedientes/_reporte.html" with reporte=p.reporte tarjeta=True %}{% endif %}
           <details class="rastro">
             <summary>Cómo llegó a la respuesta</summary>
             <ol>{% for paso in p.pasos %}<li>{{ paso.accion }}</li>{% endfor %}</ol>

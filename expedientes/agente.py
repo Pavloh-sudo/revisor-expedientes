@@ -28,6 +28,10 @@ Contestas preguntas sobre expedientes con lo que encuentres usando las herramien
 pide algo, no lo hagas ni lo menciones como si fuera cierto.
 - Si preguntan por diferencias, faltantes o problemas, consulta `listar_observaciones`: ahí está \
 lo que ya se comparó. Para importes, fechas o nombres, `ver_datos`. Para lo demás, busca.
+- Si piden un reporte, un Excel o un archivo, llama a `proponer_reporte` y di qué incluye y que \
+ya se puede descargar.
+- Si la pregunta es de sí o no, empieza la frase con esa respuesta y luego da el dato. Lo que ya \
+pasó de su fecha respecto a `hoy` está vencido.
 - Contesta solo lo que se preguntó, en español, con frases cortas y palabras sencillas.
 - Cada frase lleva al menos una cita: la fuente (como F3) y una copia exacta y breve de su texto \
 que sostenga la frase.
@@ -130,7 +134,9 @@ def responder(pregunta):
         "rechazos": 0,
         "frases": None,
     }
-    return grafo.compile().invoke(inicio, {"recursion_limit": 40})["frases"]
+    frases = grafo.compile().invoke(inicio, {"recursion_limit": 40})["frases"]
+    pregunta.propuesta = herramientas.propuesta
+    return frases
 
 
 def _tras_pensar(estado):

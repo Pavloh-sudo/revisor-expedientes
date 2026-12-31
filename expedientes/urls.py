@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import charla, cuentas, views
+from . import charla, cuentas, panel, reporte, views
 
 urlpatterns = [
     path("", views.lista, name="lista"),
@@ -14,6 +14,10 @@ urlpatterns = [
     path("expedientes/<int:pk>/", views.detalle, name="expediente"),
     path("expedientes/<int:pk>/agregar/", views.agregar, name="agregar"),
     path("expedientes/<int:pk>/eliminar/", views.eliminar, name="eliminar"),
+    path("aciertos/", panel.aciertos, name="aciertos"),
+    path("consumo/", panel.consumo, name="consumo"),
+    path("reporte/", reporte.ver, name="reporte"),
+    path("reporte/descargar/", reporte.descargar, name="descargar_reporte"),
     path("preguntar/", charla.preguntar, name="preguntar_a_todos"),
     path("preguntar/borrar/", charla.borrar, name="borrar_charla_de_todos"),
     path("expedientes/<int:pk>/preguntar/", charla.preguntar, name="preguntar"),

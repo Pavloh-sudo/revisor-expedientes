@@ -1,0 +1,14 @@
+<section class="reporte" {% if tarjeta %}data-tarjeta{% endif %} aria-label="Reporte en Excel">
+  <span class="libro" aria-hidden="true">{% for h in "123" %}<i style="--n:{{ forloop.counter0 }}"></i>{% endfor %}</span>
+  <div>
+    {% if reporte.expedientes %}
+      <h3>{{ reporte.expedientes|length }} expediente{{ reporte.expedientes|length|pluralize }} en Excel</h3>
+      <p>{% for nombre, cuantos in reporte.grupos %}{{ nombre }}: {{ cuantos }}{% if not forloop.last %}. {% endif %}{% endfor %}.</p>
+      <p class="tenue">Tres hojas: el estado de cada expediente, sus observaciones con quién decidió, y los datos con su página.</p>
+      <a class="boton" href="{% url 'descargar_reporte' %}?{{ reporte.consulta }}" download>Descargar Excel</a>
+    {% else %}
+      <h3>No hay expedientes de ese grupo</h3>
+      <p>El reporte saldría vacío.</p>
+    {% endif %}
+  </div>
+</section>

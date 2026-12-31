@@ -1,6 +1,8 @@
+from datetime import date
+
 import pytest
 
-from expedientes.comprobacion import comprobar, copiar_del_documento
+from expedientes.comprobacion import comprobar, copiar_del_documento, fechas
 
 PAGINA = """El monto total es de $33,814.00, con impuestos.
 Inicia el 1 de octubre de 2026.
@@ -52,3 +54,17 @@ def test_pagina_inexistente():
 def test_manda_el_texto_del_documento(valor, resultado):
     origen = "Razón social: Rótulos El Faro del Bajío, S.A. de C.V."
     assert copiar_del_documento(valor, origen) == resultado
+
+
+@pytest.mark.parametrize(
+    "escrita",
+    ["07-sep-2026", "7 de septiembre de 2026", "7 SEP. 2026", "07/Sept/2026", "7 de septiembre del "
+     "2026", "7/9/2026", "2026-09-07"],
+)  # fmt: skip
+def test_formas_de_escribir_una_fecha(escrita):
+    assert fechas(f"Emitido: {escrita}. Folio 88") == {date(2026, 9, 7)}
+
+
+@pytest.mark.parametrize("texto", ["12 cajas de 2026", "3 des 2026", "31 feb 2026", "7 sep 26"])
+def test_lo_que_no_es_fecha(texto):
+    assert fechas(texto) == set()

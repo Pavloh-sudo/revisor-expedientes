@@ -3,7 +3,8 @@
 <div class="encabezado">
   <h1>Expedientes</h1>
   <div class="opciones">
-    {% if hay %}<a class="boton secundario" href="{% url 'preguntar_a_todos' %}" data-atajo="p">Preguntar a todos</a>{% endif %}
+    {% if hay %}<a class="enlace" href="{% url 'reporte' %}">Reporte en Excel</a>
+    <a class="boton secundario" href="{% url 'preguntar_a_todos' %}" data-atajo="p">Preguntar a todos</a>{% endif %}
     <a class="boton" href="{% url 'nuevo' %}" data-atajo="n">Nuevo expediente</a>
   </div>
 </div>

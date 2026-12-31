@@ -11,6 +11,7 @@ from django.views.decorators.vary import vary_on_headers
 
 from .cuentas import LimiteDeInvitado, revisar_limite
 from .models import Documento, Expediente, Fragmento, Pregunta
+from .reporte import propuesta
 from .tasks import responder_pregunta
 from .views import armar_visor
 
@@ -26,6 +27,7 @@ SUGERENCIAS = {
         "¿Qué expedientes tienen algo por resolver?",
         "¿Qué contratos permiten terminar antes?",
         "¿Quién representa a cada proveedor?",
+        "Prepara un Excel con los que faltan por resolver",
     ],
 }
 
@@ -83,6 +85,8 @@ def _contexto(cuenta, expediente, pedida):
     ultima = preguntas[-1] if preguntas else None
     pensando = any(p.pensando for p in preguntas)
     citas = [c for p in preguntas for c in _preparar_citas(p, documentos)]
+    for p in preguntas:
+        p.reporte = propuesta(cuenta, p.propuesta) if p.propuesta else None
     elegida = next((c for c in citas if c["clave"] == pedida), None)
     if not elegida and ultima and not pensando:
         de_la_ultima = [c for c in citas if c["pregunta"] == ultima.pk]
@@ -123,6 +127,8 @@ def _preparar_citas(pregunta, documentos):
                 cita["enlace"] = documento and (
                     f"{documento.expediente.get_absolute_url()}?doc={documento.pk}&dato={cita['dato']}"
                 )
+            elif cita["tipo"] == "reporte":
+                cita["enlace"] = None  # la tarjeta de abajo ya lo ofrece
             else:
                 destino = reverse("expediente", args=[cita["expediente"]])
                 obs = cita.get("observacion")

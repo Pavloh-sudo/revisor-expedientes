@@ -111,12 +111,16 @@ class MotorSimulado:
         resultados = [e for e in historial if e["tipo"] == "resultado"]
         if not resultados:
             revisar = re.search(r"falta|coincid|observaci|problema|error", sin_acentos(pregunta))
+            if "excel" in sin_acentos(pregunta) or "reporte" in sin_acentos(pregunta):
+                return Turno([Llamada("1", "proponer_reporte", {})])
             if revisar:
                 return Turno([Llamada("1", "listar_observaciones", {})])
             return Turno([Llamada("1", "buscar_en_documentos", {"texto": pregunta})])
         ultimo = resultados[-1]
         hallados = [] if ultimo["error"] else json.loads(ultimo["contenido"])["resultados"]
-        if ultimo["llamada"].nombre == "listar_observaciones":
+        if ultimo["llamada"].nombre == "proponer_reporte":
+            frases = [_frase(h["fuente"], h["texto"]) for h in hallados]
+        elif ultimo["llamada"].nombre == "listar_observaciones":
             elegidos = [h for h in hallados if "estado" in h][:3] or hallados[:1]
             frases = [_frase(h["fuente"], h["texto"].replace("\n", "; ")) for h in elegidos]
         else:
