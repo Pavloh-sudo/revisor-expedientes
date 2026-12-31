@@ -1,0 +1,72 @@
+name: Pruebas y publicación
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:
+        image: pgvector/pgvector:pg18
+        env: { POSTGRES_DB: revisor, POSTGRES_USER: revisor, POSTGRES_PASSWORD: revisor }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U revisor" --health-interval 3s --health-retries 20
+    env:
+      DEBUG: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: ruff check . && ruff format --check .
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python -m pytest -n 4
+
+  # Arranca igual que en el servidor, con claves de un solo uso.
+  produccion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          printf 'SECRET_KEY=%s\nDATABASE_PASSWORD=%s\nDOMINIO=prueba.localhost\n' \
+            "$(openssl rand -hex 32)" "$(openssl rand -hex 16)" > .env
+          docker compose -f compose.prod.yaml up -d --build --wait
+      - run: docker compose -f compose.prod.yaml exec -T web python manage.py check --deploy --fail-level WARNING
+      - run: |
+          curl -fsS localhost:8010/salud/
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8010/)" = 301
+          curl -fsS -H 'Host: prueba.localhost' -H 'X-Forwarded-Proto: https' localhost:8010/entrar/ | grep -q 'Probar sin registro'
+      - if: failure()
+        run: docker compose -f compose.prod.yaml logs --tail 80
+
+  # Apagado hasta que el repositorio tenga la variable DESPLEGAR=si y los secretos del servidor.
+  publicar:
+    needs: [pruebas, produccion]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DESPLEGAR == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: produccion
+    env:
+      SERVIDOR: ${{ secrets.VPS_USUARIO }}@${{ secrets.VPS_HOST }}
+      CARPETA: ${{ vars.VPS_CARPETA || 'revisor-expedientes' }}
+    steps:
+      - run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$LLAVE" > ~/.ssh/llave && chmod 600 ~/.ssh/llave
+          printf '%s\n' "$CONOCIDO" > ~/.ssh/known_hosts
+        env:
+          LLAVE: ${{ secrets.VPS_LLAVE }}
+          CONOCIDO: ${{ secrets.VPS_CONOCIDO }}
+      - run: ssh -i ~/.ssh/llave "$SERVIDOR" "cd '$CARPETA' && ./publicar.sh '$GITHUB_SHA'"

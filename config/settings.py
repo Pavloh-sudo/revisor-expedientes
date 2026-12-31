@@ -3,9 +3,11 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEBUG = os.environ.get("DEBUG") == "1"
+DETRAS_DE_PROXY = os.environ.get("DETRAS_DE_PROXY") == "1"
 
 SECRET_KEY = os.environ.get("SECRET_KEY") or ("solo-para-desarrollo" if DEBUG else "")
 if not SECRET_KEY:
@@ -25,6 +27,7 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -48,6 +51,24 @@ AUTH_PASSWORD_VALIDATORS = [
         "UserAttributeSimilarityValidator",
     )
 ]
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    # Los estilos en línea dan nombre a cada transición; no hay scripts en línea.
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.NONE],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SECURE_REDIRECT_EXEMPT = [r"^salud/$"]
+    SECURE_HSTS_SECONDS = 30 * 24 * 3600
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+if DETRAS_DE_PROXY:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # HSTS solo para este nombre: el servidor puede tener otros sitios bajo el mismo dominio.
+    SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 TEMPLATES = [
@@ -86,6 +107,12 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 WHITENOISE_USE_FINDERS = DEBUG
+if not DEBUG:
+    # Con huella en el nombre: el navegador los guarda y cambian solos al publicar.
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
 # Los PDF no se publican por URL: solo se ven como imagen desde el expediente.
 MEDIA_ROOT = os.environ.get("MEDIA_ROOT", BASE_DIR / "media")
 
@@ -116,7 +143,6 @@ INVITADO_HORAS = 24
 INVITADO_DOCUMENTOS = 40
 INVITADO_LLAMADAS = 150
 INVITADOS_POR_HORA = 10  # por dirección
-DETRAS_DE_PROXY = os.environ.get("DETRAS_DE_PROXY") == "1"
 
 # IA: sin llave se usa el motor simulado
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()

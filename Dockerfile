@@ -4,6 +4,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
+RUN SECRET_KEY=solo-para-construir python manage.py collectstatic --noinput -v 0
 RUN useradd --create-home app && mkdir -p /datos && chown app /datos
 USER app
 CMD ["gunicorn", "config.wsgi", "--bind", "0.0.0.0:8000", "--workers", "2"]

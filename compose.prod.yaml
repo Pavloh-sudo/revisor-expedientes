@@ -1,0 +1,92 @@
+# Para un servidor. Lee las claves de .env; sin ellas no arranca.
+name: revisor
+
+x-app: &app
+  build: .
+  image: revisor-app
+  restart: unless-stopped
+  environment: &ambiente
+    SECRET_KEY: ${SECRET_KEY:?Falta SECRET_KEY en .env}
+    ALLOWED_HOSTS: ${DOMINIO:?Falta DOMINIO en .env},localhost
+    DETRAS_DE_PROXY: "1"
+    DATABASE_HOST: db
+    DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Falta DATABASE_PASSWORD en .env}
+    REDIS_URL: redis://redis:6379/0
+    MEDIA_ROOT: /datos
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GEMINI_MODEL: ${GEMINI_MODEL:-}
+    GEMINI_MODEL_VECTORES: ${GEMINI_MODEL_VECTORES:-}
+    LIMITE_DIARIO_USD: ${LIMITE_DIARIO_USD:-}
+  volumes: ["archivos:/datos"]
+  logging: &registro
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  migrar:
+    <<: *app
+    restart: "no"
+    command: python manage.py migrate --noinput
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    <<: *app
+    # Solo local: hacia afuera responde el proxy, que pone HTTPS.
+    ports: ["127.0.0.1:${PUERTO:-8010}:8000"]
+    depends_on: &listo
+      migrar: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/salud/')"]
+      interval: 5s
+      retries: 20
+
+  worker:
+    <<: *app
+    command: celery -A config worker -l info --concurrency 2
+    depends_on: *listo
+
+  preguntas:
+    <<: *app
+    command: celery -A config worker -l info --concurrency 1 --queues preguntas -B
+    depends_on: *listo
+
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: revisor
+      POSTGRES_USER: revisor
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    volumes: ["base:/var/lib/postgresql"]
+    logging: *registro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U revisor"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    logging: *registro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  # Con COMPOSE_PROFILES=https consigue y renueva el certificado.
+  # Si el servidor ya tiene un proxy en los puertos 80 y 443, no se enciende.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    environment: { DOMINIO: "${DOMINIO}" }
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificados:/data"]
+    logging: *registro
+    depends_on: [web]
+
+volumes:
+  base:
+  archivos:
+  certificados:
